@@ -1,11 +1,11 @@
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, Users, LogOut, ChevronDown, ShieldCheck,
-  Menu, X, Layers3, Database, Search, ArrowRight
+  Menu, X, Layers3, Database, Search, ArrowRight, ClipboardList
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../context/AuthContext";
-import { visibleModules } from "../utils/modules";
+import { visibleModules, visibleTransactions } from "../utils/modules";
 
 export default function AppLayout() {
   const { user, logout } = useAuth();
@@ -13,9 +13,20 @@ export default function AppLayout() {
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mastersOpen, setMastersOpen] = useState(location.pathname.startsWith("/master/"));
+  const [transactionsOpen, setTransactionsOpen] = useState(location.pathname.startsWith("/transactions/"));
   const [search, setSearch] = useState("");
   const [searchFocused, setSearchFocused] = useState(false);
   const modules = visibleModules(user);
+  const transactions = visibleTransactions(user);
+
+  const transactionGroups = useMemo(() => {
+    const map = new Map();
+    transactions.forEach((item) => {
+      if (!map.has(item.group)) map.set(item.group, []);
+      map.get(item.group).push(item);
+    });
+    return [...map.entries()];
+  }, [transactions]);
 
   const groups = useMemo(() => {
     const map = new Map();
@@ -29,8 +40,9 @@ export default function AppLayout() {
   const destinations = useMemo(() => [
     { label: "Overview", detail: "Workspace dashboard", to: "/", keywords: "home dashboard" },
     ...(user?.role === "ADMIN" ? [{ label: "Employee access", detail: "Manage employees and permissions", to: "/employees", keywords: "users staff access" }] : []),
-    ...modules.map((m) => ({ label: m.label, detail: `${m.group} · Master`, to: `/master/${m.key}`, keywords: `${m.group} master ${m.key}` }))
-  ], [modules, user?.role]);
+    ...modules.map((m) => ({ label: m.label, detail: `${m.group} · Master`, to: `/master/${m.key}`, keywords: `${m.group} master ${m.key}` })),
+    ...transactions.map((t) => ({ label: t.label, detail: `${t.group} · Transaction`, to: `/transactions/${t.key}`, keywords: `${t.group} transaction ${t.key}` }))
+  ], [modules, transactions, user?.role]);
 
   const suggestions = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -45,6 +57,7 @@ export default function AppLayout() {
 
   useEffect(() => {
     if (location.pathname.startsWith("/master/")) setMastersOpen(true);
+    if (location.pathname.startsWith("/transactions/")) setTransactionsOpen(true);
     setMobileOpen(false);
     setSearch("");
     setSearchFocused(false);
@@ -120,13 +133,31 @@ export default function AppLayout() {
             </div>
           </div>
         </section>}
+        {transactions.length > 0 && <section className={`accordion-section ${transactionsOpen ? "is-open" : ""}`}>
+          <button type="button" className={`accordion-heading ${location.pathname.startsWith("/transactions/") ? "section-active" : ""}`}
+            aria-expanded={transactionsOpen} onClick={() => setTransactionsOpen((open) => !open)}>
+            <span className="accordion-heading-main"><ClipboardList size={17}/><span>Transactions</span></span>
+            <ChevronDown size={17} className="accordion-chevron"/>
+          </button>
+          <div className="accordion-panel" aria-hidden={!transactionsOpen}>
+            <div className="accordion-panel-inner">
+              {transactionGroups.map(([group, items]) => <div className="nav-group" key={group}>
+                <div className="nav-subheading">{group}</div>
+                {items.map((item) => <NavLink key={item.key} to={`/transactions/${item.key}`}
+                  className={({isActive}) => `nav-subitem ${isActive ? "active" : ""}`} onClick={closeMobile}>
+                  <span className="subitem-marker"/><span>{item.label}</span>
+                </NavLink>)}
+              </div>)}
+            </div>
+          </div>
+        </section>}
       </div>
 
       <div className="sidebar-bottom">
         <div className="security-note"><ShieldCheck size={16}/><span>Access controlled workspace</span></div>
         <button className="profile-row" onClick={signOut} title="Sign out">
           <div className="avatar">{user?.name?.slice(0,1)?.toUpperCase() || "U"}</div>
-          <div className="profile-copy"><strong>{user?.name}</strong><span>{user?.role === "ADMIN" ? "Administrator" : "Employee"}</span></div>
+          <div className="profile-copy"><strong>{user?.name}</strong><span>{user?.role === "ADMIN" ? "Administrator" : user?.role === "PARTNER" ? "Partner" : "Employee"}</span></div>
           <LogOut size={16}/>
         </button>
       </div>

@@ -13,7 +13,8 @@ const UserSchema = new mongoose.Schema({
   name: { type: String, required: true, trim: true },
   email: { type: String, required: true, unique: true, lowercase: true, trim: true },
   password: { type: String, required: true, select: false },
-  role: { type: String, enum: ["ADMIN", "EMPLOYEE"], default: "EMPLOYEE", index: true },
+  role: { type: String, enum: ["ADMIN", "PARTNER", "EMPLOYEE"], default: "EMPLOYEE", index: true },
+  employeeId: { type: mongoose.Schema.Types.ObjectId, ref: "Employee", default: null, index: true },
   permissions: { type: [PermissionSchema], default: [] },
   isActive: { type: Boolean, default: true }
 }, { timestamps: true, versionKey: false });

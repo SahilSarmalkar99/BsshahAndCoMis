@@ -4,6 +4,7 @@ const { baseOptions, statusField } = require("./schemaOptions");
 
 const EmployeeSchema = new Schema({
   name: { type: String, required: true, trim: true, index: true },
+  email: { type: String, lowercase: true, trim: true, default: "", index: true },
   employeeCode: { type: String, trim: true, uppercase: true, unique: true, sparse: true },
   employeeClass: { type: String, trim: true, default: "" },
   designation: { type: Schema.Types.ObjectId, ref: "Designation", default: null, index: true },

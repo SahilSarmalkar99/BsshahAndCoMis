@@ -16,6 +16,25 @@ const MASTER_MODULES = [
   { key: "currencies", label: "Currencies", group: "General Masters" }
 ];
 
-const ACTIONS = ["read", "create", "update", "delete"];
+const TRANSACTION_MODULES = [
+  { key: "assignment-registration", label: "Assignment Registration", group: "Assignments" },
+  { key: "assignment-approval", label: "Assignment Approval", group: "Assignments" },
+  { key: "assignment-allotment", label: "Assignment Allotment", group: "Assignments" },
+  { key: "assignment-completion-reschedule", label: "Assignment Completion / Re-Schedule", group: "Assignments" },
+  { key: "customer-documents-inward", label: "Customer's Documents Inward", group: "Operations" },
+  { key: "general-work-allotment", label: "General (Non-Professional) Work Allotment", group: "Operations" },
+  { key: "daily-time-sheet", label: "Daily Time Sheet", group: "Time & Attendance" },
+  { key: "daily-overtime-approval", label: "Overtime Requests & Approval", group: "Time & Attendance" },
+  { key: "expense-voucher", label: "Expense Voucher", group: "Finance" },
+  { key: "expense-voucher-approval", label: "Expense Voucher Approval", group: "Finance" },
+  { key: "billing", label: "Billing", group: "Finance" },
+  { key: "assignment-closing-opening", label: "Assignment Closing / Opening", group: "Assignments" },
+  { key: "holiday-list", label: "Holiday List", group: "Leave & Holidays" },
+  { key: "leave-application", label: "Leave Application", group: "Leave & Holidays" },
+  { key: "leave-approval", label: "Leave Approval", group: "Leave & Holidays" }
+];
 
-module.exports = { MASTER_MODULES, ACTIONS };
+const ACTIONS = ["read", "create", "update", "delete"];
+const ALL_MODULES = [...MASTER_MODULES, ...TRANSACTION_MODULES];
+
+module.exports = { MASTER_MODULES, TRANSACTION_MODULES, ALL_MODULES, ACTIONS };

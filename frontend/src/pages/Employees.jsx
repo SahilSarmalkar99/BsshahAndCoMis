@@ -4,7 +4,7 @@ import { Check, ChevronDown, KeyRound, Plus, Search, ShieldCheck, UserRound, X }
 import api from "../services/api";
 import { MODULES, ACTIONS } from "../utils/modules";
 
-const emptyForm = { name: "", email: "", password: "", permissions: [] };
+const emptyForm = { name: "", email: "", password: "", role: "EMPLOYEE", permissions: [] };
 
 export default function Employees() {
   const [users, setUsers] = useState([]);
@@ -48,7 +48,7 @@ export default function Employees() {
   };
 
   const openCreate = () => { setEditing(null); setForm(emptyForm); setError(""); setModal(true); };
-  const openEdit = (user) => { setEditing(user); setForm({ name: user.name, email: user.email, password: "", permissions: user.permissions || [] }); setError(""); setModal(true); };
+  const openEdit = (user) => { setEditing(user); setForm({ name: user.name, email: user.email, password: "", role: user.role || "EMPLOYEE", permissions: user.permissions || [] }); setError(""); setModal(true); };
 
   const save = async (e) => {
     e.preventDefault(); setError(""); setSaving(true);
@@ -73,8 +73,7 @@ export default function Employees() {
 
   return <div className="page-enter">
     <div className="page-heading">
-      <div><div className="eyebrow dark"><span/> ADMINISTRATION</div><h1>Employee access</h1><p>Create employee accounts and assign section-wise permissions.</p></div>
-      <button className="primary-button" onClick={openCreate}><Plus size={17}/> Add employee</button>
+      <div><div className="eyebrow dark"><span/> ADMINISTRATION</div><h1>Employee access</h1></div>
     </div>
     <div className="permission-explainer"><div className="banner-icon"><KeyRound size={20}/></div><div><strong>Access is controlled by section and action</strong><p>Employees only see headings where they have Read access. Create, Update and Delete permissions control the available operations and are also enforced by the backend.</p></div></div>
     <div className="table-toolbar"><div className="search-box"><Search size={17}/><input placeholder="Search employees…" value={query} onChange={(e)=>setQuery(e.target.value)}/></div><span className="count-label">{filtered.length} EMPLOYEES</span></div>

@@ -1,7 +1,8 @@
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
-const { MASTER_MODULES, ACTIONS } = require("../config/masterPermissions");
+const Employee = require("../master/models/employeeSchema");
+const { ALL_MODULES, ACTIONS } = require("../config/masterPermissions");
 
 function publicUser(user) {
   return {
@@ -9,9 +10,15 @@ function publicUser(user) {
     name: user.name,
     email: user.email,
     role: user.role,
+    employeeId: user.employeeId || null,
     permissions: user.role === "ADMIN"
-      ? MASTER_MODULES.map((m) => ({ module: m.key, actions: ACTIONS }))
-      : user.permissions,
+      ? ALL_MODULES.map((m) => ({ module: m.key, actions: ACTIONS }))
+      : user.role === "PARTNER"
+        ? [
+            ...(user.permissions || []).filter((item) => item.module !== "leave-approval"),
+            { module: "leave-approval", actions: ["read", "update"] }
+          ]
+        : user.permissions,
     isActive: user.isActive
   };
 }
@@ -46,7 +53,7 @@ exports.listUsers = async (req, res) => {
 };
 
 exports.createUser = async (req, res) => {
-  const { name, email, password, permissions = [] } = req.body;
+  const { name, email, password, permissions = [], role = "EMPLOYEE", employeeId = null } = req.body;
   if (!name || !email || !password || String(password).length < 8) {
     return res.status(400).json({
       success: false,
@@ -54,11 +61,15 @@ exports.createUser = async (req, res) => {
     });
   }
 
+  if (!["EMPLOYEE", "PARTNER"].includes(role)) return res.status(400).json({ success: false, message: "Invalid account role" });
   const normalizedPermissions = validatePermissions(permissions);
+  if (employeeId && !await Employee.exists({ _id: employeeId })) {
+    return res.status(400).json({ success: false, message: "Selected Employee master record was not found." });
+  }
   const hash = await bcrypt.hash(password, 12);
   const user = await User.create({
     name, email: String(email).toLowerCase().trim(),
-    password: hash, role: "EMPLOYEE", permissions: normalizedPermissions
+    password: hash, role, employeeId: employeeId || null, permissions: normalizedPermissions
   });
   res.status(201).json({ success: true, data: publicUser(user) });
 };
@@ -81,6 +92,12 @@ exports.updateEmployee = async (req, res) => {
 
   if (req.body.name !== undefined) user.name = req.body.name;
   if (req.body.email !== undefined) user.email = String(req.body.email).toLowerCase().trim();
+  if (req.body.employeeId !== undefined) {
+    if (req.body.employeeId && !await Employee.exists({ _id: req.body.employeeId })) {
+      return res.status(400).json({ success: false, message: "Selected Employee master record was not found." });
+    }
+    user.employeeId = req.body.employeeId || null;
+  }
   if (req.body.isActive !== undefined) user.isActive = Boolean(req.body.isActive);
   if (req.body.password) {
     if (String(req.body.password).length < 8) {
@@ -98,7 +115,7 @@ function validatePermissions(permissions) {
     error.statusCode = 400;
     throw error;
   }
-  const allowedModules = new Set(MASTER_MODULES.map((m) => m.key));
+  const allowedModules = new Set(ALL_MODULES.map((m) => m.key));
   const result = [];
   for (const item of permissions) {
     if (!allowedModules.has(item.module)) {
@@ -113,5 +130,12 @@ function validatePermissions(permissions) {
 }
 
 exports.permissionCatalog = async (req, res) => {
-  res.json({ success: true, modules: MASTER_MODULES, actions: ACTIONS });
+  res.json({ success: true, modules: ALL_MODULES, actions: ACTIONS });
+};
+
+exports.listPartners = async (req, res) => {
+  const User = require("../models/User");
+const Employee = require("../master/models/employeeSchema");
+  const partners = await User.find({ role: "PARTNER", isActive: true }).select("name email").sort({ name: 1 });
+  res.json({ success: true, data: partners });
 };

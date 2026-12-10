@@ -4,6 +4,8 @@ const helmet = require("helmet");
 const morgan = require("morgan");
 const masterRoutes = require("./master");
 const authRoutes = require("./auth/authRoutes");
+const transactionRoutes = require("./transactions");
+const workflowRoutes = require("./transactions/routes/workflowRoutes");
 
 const app = express();
 
@@ -21,6 +23,8 @@ app.get("/api/health", (req, res) => {
 
 app.use("/api/auth", authRoutes);
 app.use("/api/masters", masterRoutes);
+app.use("/api/workflows", workflowRoutes);
+app.use("/api/transactions", transactionRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ success: false, message: "API route not found" });

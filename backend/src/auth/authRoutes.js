@@ -7,6 +7,7 @@ const router = express.Router();
 
 router.post("/login", asyncHandler(controller.login));
 router.get("/me", authenticate, asyncHandler(controller.me));
+router.get("/partners", authenticate, asyncHandler(controller.listPartners));
 router.get("/permissions/catalog", authenticate, requireAdmin, asyncHandler(controller.permissionCatalog));
 router.get("/users", authenticate, requireAdmin, asyncHandler(controller.listUsers));
 router.post("/users", authenticate, requireAdmin, asyncHandler(controller.createUser));
