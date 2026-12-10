@@ -1,0 +1,106 @@
+
+# =====================================
+# COMMON GITIGNORE - FRONTEND + BACKEND
+# =====================================
+
+# Dependencies
+node_modules/
+venv/
+env/
+.venv/
+__pycache__/
+.python-version
+
+# Environment Variables & Secrets
+.env
+.env.*
+!.env.example
+!.env.sample
+*.pem
+*.key
+secrets/
+credentials.json
+
+# Frontend Build Files
+dist/
+build/
+.next/
+.nuxt/
+.output/
+.vite/
+coverage/
+
+# Backend Build & Cache
+*.py[cod]
+*.so
+*.egg-info/
+.eggs/
+wheels/
+pip-wheel-metadata/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# OS Files
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+
+# IDE & Editors
+.vscode/
+.idea/
+*.sublime-workspace
+*.sublime-project
+
+# Temporary Files
+tmp/
+temp/
+.cache/
+.parcel-cache/
+.turbo/
+
+# Database & Storage
+*.sqlite
+*.sqlite3
+*.db
+mongodb-data/
+uploads/
+storage/
+
+# Testing
+.nyc_output/
+test-results/
+playwright-report/
+
+# Package Managers
+.pnpm-store/
+.yarn/
+npm-cache/
+
+# Docker
+.docker/
+
+# Deployment
+.vercel/
+.netlify/
+.render/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Miscellaneous
+.DS_Store?
+*.bak
+*.tmp
+*.old

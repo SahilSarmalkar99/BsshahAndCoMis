@@ -1,0 +1,17 @@
+module.exports = {
+  Activity: require("./activitySchema.js"),
+  AssignmentClass: require("./assignmentClassSchema.js"),
+  ChargeType: require("./chargeTypeSchema.js"),
+  Client: require("./clientSchema.js"),
+  ClientType: require("./clientTypeSchema.js"),
+  Currency: require("./currencySchema.js"),
+  Department: require("./departmentSchema.js"),
+  Designation: require("./designationSchema.js"),
+  DocumentType: require("./documentTypeSchema.js"),
+  Employee: require("./employeeSchema.js"),
+  ExpenseAccountHead: require("./expenseAccountHeadSchema.js"),
+  HsnSac: require("./hsnSacSchema.js"),
+  State: require("./stateSchema.js"),
+  SubActivity: require("./subActivitySchema.js"),
+  Supplier: require("./supplierSchema.js"),
+};
