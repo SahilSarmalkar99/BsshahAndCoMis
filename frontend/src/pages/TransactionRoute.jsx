@@ -3,6 +3,8 @@ import TransactionsPage from "./TransactionsPage";
 import WorkflowPage from "./WorkflowPage";
 import AssignmentTransactionsPage from "./AssignmentTransactionsPage";
 import DailyTimeSheetPage from "./DailyTimeSheetPage";
+import ExpenseVoucherPage from "./ExpenseVoucherPage";
+import BillingPage from "./BillingPage";
 
 const workflowKeys = new Set([
   "assignment-approval",
@@ -17,5 +19,7 @@ export default function TransactionRoute() {
   const { moduleKey } = useParams();
   if (["assignment-registration", "assignment-closing-opening"].includes(moduleKey)) return <AssignmentTransactionsPage />;
   if (["daily-time-sheet", "daily-overtime-approval"].includes(moduleKey)) return <DailyTimeSheetPage />;
+  if (["expense-voucher", "expense-voucher-approval"].includes(moduleKey)) return <ExpenseVoucherPage />;
+  if (moduleKey === "billing") return <BillingPage />;
   return workflowKeys.has(moduleKey) ? <WorkflowPage /> : <TransactionsPage />;
 }

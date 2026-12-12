@@ -3,6 +3,7 @@ const Employee = require("../../master/models/employeeSchema");
 const asyncHandler = require("../../utils/asyncHandler");
 const { TRANSACTION_MODULES } = require("../../config/masterPermissions");
 const Sequence = require("../models/Sequence");
+const DailyTimeSheet = require("../models/DailyTimeSheet");
 const allowedTypes = new Set(TRANSACTION_MODULES.map((item) => item.key));
 
 function validateType(type) {
@@ -10,7 +11,7 @@ function validateType(type) {
 }
 
 function scopedPayload(body, type, userId, isCreate = false) {
-  const allowed = ["referenceNo", "title", "transactionDate", "client", "employee", "fromDate", "toDate", "amount", "description", "remarks", "status", "assignmentSeries", "personName", "assignmentType", "subAssignment", "assignmentClass", "financialYear", "assessmentYear", "responsiblePartner", "responsibleManager", "chargeable", "chargeMode", "scheduledDate", "estimatedHours", "resourceEstimates", "dateOfSign", "dateOfUpload", "udinAckNo", "completionEntries", "completed", "completionDate", "completionTime", "closingRemarks"];
+  const allowed = ["referenceNo", "title", "transactionDate", "client", "employee", "fromDate", "toDate", "amount", "description", "remarks", "status", "assignmentSeries", "personName", "assignmentType", "subAssignment", "assignmentClass", "financialYear", "assessmentYear", "responsiblePartner", "responsibleManager", "chargeable", "chargeMode", "scheduledDate", "estimatedHours", "resourceEstimates", "dateOfSign", "dateOfUpload", "udinAckNo", "completionEntries", "completed", "completionDate", "completionTime", "closingRemarks", "payToType", "thirdParty", "assignment", "voucherLines", "paymentMode", "chequeNo", "totalAmount", "billCopy", "siteName", "currencyCode", "sacCode", "sacDescription", "gstRate", "paymentDue", "poNumber", "placeOfSupply", "narration", "tdsRate", "tdsCertificateNo", "authorisedBy", "billingLines", "outOfPocketExpense", "outOfPocketDetails", "taxBreakdown", "taxableAmount", "tdsAmount", "amountReceivable", "netAmount"];
   const payload = {};
   for (const key of allowed) {
     if (body[key] !== undefined) payload[key] = body[key];
@@ -27,6 +28,8 @@ exports.list = asyncHandler(async (req, res) => {
   const { search = "", status = "ALL", page = 1, limit = 100 } = req.query;
   const query = { transactionType };
   if (status !== "ALL") query.status = status;
+  if (transactionType === "expense-voucher-approval") { query.transactionType = "expense-voucher"; query.status = "PENDING"; }
+  else if (transactionType === "expense-voucher" && req.user.role === "EMPLOYEE") query.createdBy = req.user._id;
   if (search) {
     query.$or = [
       { title: { $regex: search, $options: "i" } },
@@ -37,7 +40,7 @@ exports.list = asyncHandler(async (req, res) => {
   const pageNumber = Math.max(parseInt(page, 10) || 1, 1);
   const pageSize = Math.min(Math.max(parseInt(limit, 10) || 100, 1), 200);
   const [data, total] = await Promise.all([
-    TransactionRecord.find(query).populate("client", "name contactPersons").populate("employee", "name").populate("assignmentClass", "name").sort({ createdAt: -1 }).skip((pageNumber - 1) * pageSize).limit(pageSize),
+    TransactionRecord.find(query).populate("client", "name contactPersons").populate("employee", "name").populate("thirdParty", "name supplierCode").populate("voucherLines.accountHead", "name code").populate("voucherLines.customer", "name").populate("voucherApprovedBy", "name").populate("assignmentClass", "name").populate("assignment", "referenceNo title assignmentType assessmentYear").populate("billingLines.employee", "name").sort({ createdAt: -1 }).skip((pageNumber - 1) * pageSize).limit(pageSize),
     TransactionRecord.countDocuments(query)
   ]);
   res.json({ success: true, data, pagination: { page: pageNumber, limit: pageSize, total, pages: Math.ceil(total / pageSize) } });
@@ -57,6 +60,64 @@ exports.create = asyncHandler(async (req, res) => {
     payload.title = payload.title || `${payload.assignmentType || "Assignment"}${payload.subAssignment ? ` - ${payload.subAssignment}` : ""}`;
     payload.status = "PENDING";
   }
+  if (transactionType === "expense-voucher") {
+    const year = new Date(payload.transactionDate || Date.now()).getFullYear();
+    const sequence = await Sequence.findOneAndUpdate(
+      { _id: `expense-voucher-${year}` },
+      { $inc: { value: 1 } },
+      { new: true, upsert: true, setDefaultsOnInsert: true }
+    );
+    payload.voucherYear = year;
+    payload.voucherNumber = sequence.value;
+    payload.referenceNo = `${year}EXPN/${String(sequence.value).padStart(6, "0")}`;
+    payload.title = `Expense Voucher ${payload.referenceNo}`;
+    payload.totalAmount = (payload.voucherLines || []).reduce((sum, line) => sum + Number(line.amount || 0), 0);
+    payload.amount = payload.totalAmount;
+    payload.status = "PENDING";
+    if (!payload.voucherLines?.length) return res.status(400).json({ success: false, message: "Add at least one expense line." });
+    if (req.user.role === "EMPLOYEE" && payload.payToType === "EMPLOYEE") {
+      const ownEmployee = req.user.email
+        ? await Employee.findOne({ email: String(req.user.email).toLowerCase().trim(), status: "ACTIVE" }).select("_id")
+        : null;
+      payload.employee = ownEmployee?._id || null;
+    }
+    if (payload.payToType === "EMPLOYEE" && !payload.employee) return res.status(400).json({ success: false, message: "Select an employee." });
+    if (payload.payToType === "THIRD_PARTY" && !payload.thirdParty) return res.status(400).json({ success: false, message: "Select a third party." });
+    if (payload.paymentMode === "CHEQUE" && !String(payload.chequeNo || "").trim()) return res.status(400).json({ success: false, message: "Cheque number is required for cheque payments." });
+  }
+  if (transactionType === "billing") {
+    if (!payload.client || !payload.assignment) return res.status(400).json({ success:false, message:"Select a client and assignment before generating a bill." });
+    const year = new Date(payload.transactionDate || Date.now()).getFullYear();
+    const sequence = await Sequence.findOneAndUpdate({ _id:`billing-${year}` }, { $inc:{value:1} }, { new:true, upsert:true, setDefaultsOnInsert:true });
+    payload.billYear = year; payload.billNumber = sequence.value;
+    payload.referenceNo = `${year}BILL/${String(sequence.value).padStart(6,"0")}`;
+    payload.title = `Billing ${payload.referenceNo}`;
+    const assignment = await TransactionRecord.findOne({ _id:payload.assignment, transactionType:"assignment-registration", status:{ $in:["APPROVED","OPEN","ASSIGNED"] } });
+    if (!assignment) return res.status(400).json({ success:false, message:"The selected assignment is not available for billing." });
+    if (String(assignment.client || "") !== String(payload.client)) return res.status(400).json({ success:false, message:"The selected client does not match the assignment client." });
+    const from = new Date(payload.fromDate || payload.transactionDate); from.setHours(0,0,0,0);
+    const to = new Date(payload.toDate || payload.transactionDate); to.setHours(23,59,59,999);
+    const sheets = await DailyTimeSheet.find({ status:"APPROVED", workDate:{ $gte:from, $lte:to }, "entries.assignment":payload.assignment }).populate("employee","name");
+    const generatedLines=[];
+    for (const sheet of sheets) for (const entry of sheet.entries) if (String(entry.assignment||"")===String(payload.assignment) && entry.billingType==="BILLABLE") generatedLines.push({ date:sheet.workDate, employee:sheet.employee?._id||null, executiveName:sheet.employee?.name||"", fromTime:entry.fromTime, toTime:entry.toTime, totalHours:Number(entry.hours||0), rate:0, amount:0, workDetails:entry.workDetails||"", sourceTimeSheet:sheet._id, sourceEntryId:entry._id, fixedCharge:false });
+    const submittedLines = Array.isArray(req.body.billingLines) ? req.body.billingLines : [];
+    const fixed = submittedLines.filter(x=>x.fixedCharge).map(x=>({date:x.date||payload.transactionDate,executiveName:String(x.executiveName||"FIXED CHARGES"),totalHours:Number(x.totalHours||0),rate:Number(x.rate||0),amount:Number(x.amount||0),workDetails:String(x.workDetails||""),fixedCharge:true}));
+    payload.billingLines = [...generatedLines.map(line=>{ const match=submittedLines.find(x=>String(x.sourceEntryId||"")===String(line.sourceEntryId)); const rate=Number(match?.rate||0); return {...line,rate,amount:Number((line.totalHours*rate).toFixed(2))}; }),...fixed];
+    const serviceAmount = payload.billingLines.reduce((sum,line)=>sum+Number(line.amount||0),0);
+    const expenses = await TransactionRecord.find({ transactionType:"expense-voucher", status:"APPROVED", assignment:payload.assignment }).populate("employee","name").populate("thirdParty","name").populate("voucherLines.accountHead","name");
+    const outOfPocket = Number(expenses.reduce((sum,v)=>sum+Number(v.totalAmount||v.amount||0),0).toFixed(2));
+    payload.outOfPocketDetails = expenses.flatMap(v => (v.voucherLines||[]).map(line=>({voucherNo:v.referenceNo,voucherDate:v.transactionDate,payee:v.payToType==="THIRD_PARTY"?v.thirdParty?.name:v.employee?.name,accountHead:line.accountHead?.name||"",amount:Number(line.amount||0),narration:line.narration||""})));
+    payload.outOfPocketExpense = outOfPocket; payload.assignmentClosedByBilling = true; payload.taxableAmount = Number((serviceAmount+outOfPocket).toFixed(2));
+    const gst = Number(payload.gstRate||0); const tax = Number((payload.taxableAmount*gst/100).toFixed(2));
+    payload.taxBreakdown = req.body.taxType === "INTER_STATE"
+      ? [{name:"IGST",rate:gst,amount:tax}]
+      : [{name:"CGST",rate:Number((gst/2).toFixed(2)),amount:Number((tax/2).toFixed(2))},{name:"SGST",rate:Number((gst/2).toFixed(2)),amount:Number((tax/2).toFixed(2))}];
+    payload.amount = serviceAmount; payload.totalAmount = serviceAmount;
+    payload.tdsAmount = Number((payload.taxableAmount*Number(payload.tdsRate||0)/100).toFixed(2));
+    payload.amountReceivable = Number((payload.taxableAmount+tax).toFixed(2));
+    payload.netAmount = Number((payload.amountReceivable-payload.tdsAmount).toFixed(2));
+    payload.status = "APPROVED";
+  }
   // Regular employee accounts do not need Employee-master read permission merely
   // to create a transaction. Resolve their own Employee record from the login email.
   if (req.user.role === "EMPLOYEE") {
@@ -66,6 +127,10 @@ exports.create = asyncHandler(async (req, res) => {
     payload.employee = linkedEmployee?._id || null;
   }
   const data = await TransactionRecord.create(payload);
+  if (transactionType === "billing") {
+    await TransactionRecord.updateOne({ _id:payload.assignment, transactionType:"assignment-registration", status:{ $ne:"CANCELLED" } }, { $set:{ status:"CLOSED", completed:true, completionDate:new Date(), completionTime:new Date().toTimeString().slice(0,5), closingRemarks:`Automatically closed after bill ${payload.referenceNo} was generated.`, assignmentClosedByBilling:true, updatedBy:req.user._id } });
+    data.assignmentClosedByBilling = true;
+  }
   res.status(201).json({ success: true, message: "Transaction created", data });
 });
 
@@ -77,7 +142,7 @@ exports.update = asyncHandler(async (req, res) => {
     updatePayload.status = req.body.completed ? "CLOSED" : "OPEN";
   }
   const data = await TransactionRecord.findOneAndUpdate(
-    { _id: id, transactionType },
+    { _id: id, transactionType, ...(transactionType === "expense-voucher" ? { status: "PENDING" } : {}) },
     { $set: updatePayload },
     { new: true, runValidators: true }
   );
@@ -95,4 +160,31 @@ exports.archive = asyncHandler(async (req, res) => {
   );
   if (!data) return res.status(404).json({ success: false, message: "Transaction not found" });
   res.json({ success: true, message: "Transaction cancelled", data });
+});
+
+exports.reviewExpenseVoucher = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  const decision = String(req.body.decision || "").toUpperCase();
+  if (!["APPROVED", "REJECTED"].includes(decision)) {
+    return res.status(400).json({ success: false, message: "Choose approve or reject." });
+  }
+  const data = await TransactionRecord.findOne({ _id: id, transactionType: "expense-voucher", status: "PENDING" });
+  if (!data) return res.status(404).json({ success: false, message: "Pending expense voucher not found." });
+  data.status = decision;
+  data.approvalStatus = decision;
+  data.approvalRemarks = String(req.body.remarks || "").trim();
+  data.voucherApprovedBy = req.user._id;
+  data.voucherApprovedAt = new Date();
+  data.approvedBy = req.user._id;
+  data.approvedAt = new Date();
+  data.updatedBy = req.user._id;
+  await data.save();
+  res.json({ success: true, message: `Expense voucher ${decision.toLowerCase()}.`, data });
+});
+
+exports.billingSources = asyncHandler(async(req,res)=>{
+  const assignments = await TransactionRecord.find({ transactionType:"assignment-registration", status:{ $in:["APPROVED","OPEN","ASSIGNED"] } }).populate("client","name state").populate("assignmentClass","name").sort({createdAt:-1});
+  const timeSheets = await DailyTimeSheet.find({status:"APPROVED"}).populate("employee","name").sort({workDate:1});
+  const expenses = await TransactionRecord.find({transactionType:"expense-voucher",status:"APPROVED",assignment:{$ne:null}}).populate("assignment","referenceNo").sort({transactionDate:1});
+  res.json({success:true,data:{assignments,timeSheets,expenses}});
 });

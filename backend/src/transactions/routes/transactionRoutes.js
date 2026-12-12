@@ -12,9 +12,11 @@ router.use((req, res, next) => {
   if (!action) return res.status(405).json({ success: false, message: "Method not allowed" });
   return requirePermission(req.params.transactionType, action)(req, res, next);
 });
+router.get("/billing-sources", requirePermission("billing", "read"), controller.billingSources);
 router.get("/", controller.list);
 router.post("/", controller.create);
 router.patch("/:id", controller.update);
+router.patch("/:id/review-expense-voucher", requirePermission("expense-voucher-approval", "update"), controller.reviewExpenseVoucher);
 router.delete("/:id", controller.archive);
 
 module.exports = router;

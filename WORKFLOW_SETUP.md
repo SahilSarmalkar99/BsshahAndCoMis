@@ -27,3 +27,12 @@ Create a Partner account from **Employee Access → Add employee → Account rol
 
 ## Important
 This update provides the requested workflow foundation and CRUD/review behavior. It does not yet include payroll posting, calendar/holiday conflict validation, automated email notifications, biometric attendance integration, or a generated `.xlsx` workbook. CSV exports are Excel-compatible.
+
+
+## Overtime Requests & Approval
+- Employees and Admins can submit overtime requests.
+- A request records the employee, work date, start time, end time and reason.
+- Admin sees all submitted requests in a card-based approval board.
+- Admin can approve or reject each pending request and save remarks.
+- End time must be later than start time.
+- Overtime approval is stored independently from the daily planning sheet.
