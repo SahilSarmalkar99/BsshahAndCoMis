@@ -4,10 +4,11 @@ import { Check, ChevronDown, KeyRound, Plus, Search, ShieldCheck, UserRound, X }
 import api from "../services/api";
 import { MODULES, ACTIONS } from "../utils/modules";
 
-const emptyForm = { name: "", email: "", password: "", role: "EMPLOYEE", permissions: [] };
+const emptyForm = { name: "", email: "", password: "", role: "EMPLOYEE", employeeId: "", permissions: [] };
 
 export default function Employees() {
   const [users, setUsers] = useState([]);
+  const [employeeRecords, setEmployeeRecords] = useState([]);
   const [catalog, setCatalog] = useState(MODULES);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
@@ -20,9 +21,14 @@ export default function Employees() {
   const load = async () => {
     setLoading(true);
     try {
-      const [usersRes, catalogRes] = await Promise.all([api.get("/auth/users"), api.get("/auth/permissions/catalog")]);
+      const [usersRes, catalogRes, employeesRes] = await Promise.all([
+        api.get("/auth/users"),
+        api.get("/auth/permissions/catalog"),
+        api.get("/masters/employees",{params:{status:"ACTIVE",limit:200}})
+      ]);
       setUsers(usersRes.data.data);
       setCatalog(catalogRes.data.modules);
+      setEmployeeRecords(employeesRes.data.data||[]);
     } catch (e) { setError(e.response?.data?.message || "Unable to load employees."); }
     finally { setLoading(false); }
   };
@@ -48,14 +54,14 @@ export default function Employees() {
   };
 
   const openCreate = () => { setEditing(null); setForm(emptyForm); setError(""); setModal(true); };
-  const openEdit = (user) => { setEditing(user); setForm({ name: user.name, email: user.email, password: "", role: user.role || "EMPLOYEE", permissions: user.permissions || [] }); setError(""); setModal(true); };
+  const openEdit = (user) => { setEditing(user); setForm({ name: user.name, email: user.email, password: "", role: user.role || "EMPLOYEE", employeeId: user.employeeId?._id||user.employeeId||"", permissions: user.permissions || [] }); setError(""); setModal(true); };
 
   const save = async (e) => {
     e.preventDefault(); setError(""); setSaving(true);
     try {
       if (editing) {
         await api.patch(`/auth/users/${editing.id}/permissions`, { permissions: form.permissions });
-        await api.patch(`/auth/users/${editing.id}`, { name: form.name, email: form.email, ...(form.password ? { password: form.password } : {}) });
+        await api.patch(`/auth/users/${editing.id}`, { name: form.name, email: form.email, employeeId: form.employeeId||null, ...(form.password ? { password: form.password } : {}) });
       } else {
         await api.post("/auth/users", form);
       }
@@ -73,7 +79,8 @@ export default function Employees() {
 
   return <div className="page-enter">
     <div className="page-heading">
-      <div><div className="eyebrow dark"><span/> ADMINISTRATION</div><h1>Employee access</h1></div>
+      <div><div className="eyebrow dark"><span/> ADMINISTRATION</div><h1>Employee access</h1><p>Create employee and partner accounts and assign section-wise permissions.</p></div>
+      <button className="primary-button" onClick={openCreate}><Plus size={17}/> Add employee</button>
     </div>
     <div className="permission-explainer"><div className="banner-icon"><KeyRound size={20}/></div><div><strong>Access is controlled by section and action</strong><p>Employees only see headings where they have Read access. Create, Update and Delete permissions control the available operations and are also enforced by the backend.</p></div></div>
     <div className="table-toolbar"><div className="search-box"><Search size={17}/><input placeholder="Search employees…" value={query} onChange={(e)=>setQuery(e.target.value)}/></div><span className="count-label">{filtered.length} EMPLOYEES</span></div>
@@ -102,16 +109,20 @@ export default function Employees() {
             <div className="form-field"><label>Email address</label><input type="email" value={form.email} onChange={(e)=>setForm({...form,email:e.target.value})} required placeholder="employee@company.com"/></div>
             <div className="form-field full"><label>{editing ? "Reset password (optional)" : "Temporary password"}</label><input type="password" value={form.password} onChange={(e)=>setForm({...form,password:e.target.value})} minLength="8" required={!editing} placeholder="At least 8 characters"/></div>
           </div>
-          <div className="permission-title"><div><strong>Section permissions</strong><span>Read access makes the section visible in the employee menu.</span></div><span className="count-label">{form.permissions.length} SELECTED</span></div>
+          {form.role === "EMPLOYEE" && <div className="form-field employee-link-field"><label>Link Employee master record</label><select value={form.employeeId} onChange={e=>setForm({...form,employeeId:e.target.value})}><option value="">Auto-match by email or unique name</option>{employeeRecords.map(employee=><option key={employee._id} value={employee._id}>{employee.name}{employee.employeeCode?` · ${employee.employeeCode}`:""}</option>)}</select><small>Link this login to the employee's department and designation. This avoids requiring the login email and Employee master email to be identical.</small></div>}
+          <div className="permission-title"><div><strong>Choose section access</strong><span>Select the actions allowed for each subheading. Enable View to make that subheading appear in the user's sidebar.</span></div><div className="permission-title-actions"><span className="count-label">{form.permissions.filter(p=>p.actions.includes("read")).length} VISIBLE</span><button type="button" className="permission-clear" onClick={()=>setForm(current=>({...current,permissions:[]}))}>Clear all</button></div></div>
           <div className="permission-groups">
             {Object.entries(grouped).map(([group, modules])=><div className="permission-group" key={group}>
               <div className="permission-group-title">{group}</div>
               {modules.map((m)=><div className="permission-module" key={m.key}>
-                <div className="permission-module-name">{m.label}</div>
+                <div className="permission-module-name">
+                  <strong>{m.label}</strong>
+                  <small>{selected(m.key,"read") ? "Visible in user's navigation" : "Hidden from user's navigation"}</small>
+                </div>
                 <div className="permission-actions">
-                  {ACTIONS.map((action)=><label className="permission-check" key={action}>
+                  {ACTIONS.map((action)=><label className={`permission-check ${selected(m.key,action)?"is-selected":""}`} key={action}>
                     <input type="checkbox" checked={selected(m.key,action)} onChange={(e)=>toggle(m.key,action,e.target.checked)}/>
-                    <span>{action}</span>
+                    <span>{action==="read"?"View":action==="create"?"Add":action==="update"?"Edit":"Delete"}</span>
                   </label>)}
                 </div>
               </div>)}

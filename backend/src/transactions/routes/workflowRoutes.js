@@ -9,6 +9,10 @@ router.post("/assignments/:id/review", requirePermission("assignment-approval","
 router.get("/approved-assignments", requirePermission("assignment-allotment","read"), asyncHandler(controller.approvedAssignments));
 router.post("/assignments/:id/allot", requirePermission("assignment-allotment","update"), asyncHandler(controller.allotAssignment));
 router.get("/my-employee", asyncHandler(controller.myEmployee));
+router.get("/daily-time-sheet-options", requirePermission("daily-time-sheet","read"), asyncHandler(controller.dailyTimeSheetOptions));
+router.get("/daily-time-sheets", (req,res,next)=>requirePermission(req.query.view === "approvals" ? "daily-overtime-approval" : "daily-time-sheet","read")(req,res,next), asyncHandler(controller.listDailyTimeSheets));
+router.post("/daily-time-sheets", requirePermission("daily-time-sheet","create"), asyncHandler(controller.createDailyTimeSheet));
+router.post("/daily-time-sheets/:id/review", requirePermission("daily-overtime-approval","update"), asyncHandler(controller.reviewDailyTimeSheet));
 router.get("/daily-planning", requirePermission("daily-time-sheet","read"), asyncHandler(controller.listPlanning));
 router.post("/daily-planning", requirePermission("daily-time-sheet","create"), asyncHandler(controller.createPlanning));
 router.get("/daily-planning/present-count", requirePermission("daily-time-sheet","read"), asyncHandler(controller.presentCount));

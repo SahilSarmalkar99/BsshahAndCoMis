@@ -509,81 +509,10 @@ button,input,select,textarea{font-family:inherit}
  .leave-reviewer-row{gap:7px}
 }
 
-/* MIS visual scale and card-system refinement (all transaction workflows) */
-.workflow-page{max-width:1600px;margin:0 auto}
-.workflow-heading{gap:24px;margin-bottom:26px}
-.workflow-heading h1{font-size:clamp(28px,2.2vw,36px);letter-spacing:-.8px;line-height:1.15}
-.workflow-heading p{font-size:14px;line-height:1.65;max-width:760px;margin-top:9px;color:#687386}
-.workflow-heading .primary-button{min-height:50px;padding:0 22px;font-size:14px;border-radius:11px}
-.workflow-toolbar{gap:18px;margin:26px 0 22px}
-.workflow-toolbar .search-box{min-height:48px;max-width:440px;flex:1 1 280px;border-radius:11px}
-.workflow-toolbar .search-box input{font-size:14px}
-.workflow-filters{gap:11px}
-.workflow-filters input,.workflow-filters select{height:46px;min-width:155px;padding:0 13px;font-size:13px;border-radius:10px}
-.workflow-filters .secondary-button,.workflow-filters .icon-button{height:46px;font-size:13px;border-radius:10px}
-.workflow-summary-grid{gap:16px;margin-bottom:24px}
-.workflow-summary{min-height:112px;padding:20px 22px;gap:16px;border-radius:16px;box-shadow:0 5px 18px rgba(28,39,58,.045)}
-.workflow-summary-icon{width:50px;height:50px;border-radius:14px}
-.workflow-summary span{font-size:13px;font-weight:600}
-.workflow-summary strong{font-size:27px}
-.workflow-summary small{font-size:12px;line-height:1.45}
-.planning-board,.workflow-card-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;align-items:stretch}
-.planning-card,.request-card{min-height:280px;padding:22px;border-radius:18px;box-shadow:0 5px 18px rgba(22,34,51,.055)}
-.planning-card:hover,.request-card:hover{transform:translateY(-4px);box-shadow:0 15px 30px rgba(22,34,51,.11)}
-.planning-card-top,.request-card-top{gap:12px}
-.planning-card-date{font-size:12px;font-weight:700;letter-spacing:.1px}
-.planning-card-menu{font-size:17px;padding:4px 7px}
-.planning-card h3,.request-card h3{font-size:19px;line-height:1.4;margin:18px 0 14px;min-height:54px;-webkit-line-clamp:3;overflow-wrap:anywhere}
-.planning-time-track{gap:7px;margin:8px 0 12px}
-.planning-time-track span{height:5px;max-width:60px}
-.planning-time-row{font-size:13px;margin-bottom:20px}
-.planning-card-footer{padding-top:16px;gap:12px}
-.planning-avatar{width:40px;height:40px;font-size:12px}
-.planning-person{gap:11px}
-.planning-person strong{font-size:13px}
-.planning-person small{font-size:11px;margin-top:4px}
-.planning-department{font-size:11px;padding:7px 10px;max-width:48%;white-space:normal;text-align:center;line-height:1.3}
-.request-card{min-height:300px}
-.request-card-top>strong{font-size:12px;letter-spacing:.6px}
-.request-card p{font-size:13px;line-height:1.65;margin-bottom:17px;min-height:64px;-webkit-line-clamp:4}
-.request-meta{gap:10px 16px;font-size:12px;margin-top:8px;line-height:1.5}
-.request-meta span{gap:7px}
-.workflow-status{font-size:11px;padding:7px 11px}
-.leave-approval-list{margin-top:19px;padding:16px 17px;border-radius:13px}
-.leave-approval-heading{margin-bottom:11px}
-.leave-approval-heading strong{font-size:14px}
-.leave-approval-heading span{font-size:12px}
-.leave-reviewer-row{min-height:55px;gap:12px;padding:9px 0}
-.leave-reviewer-check{width:27px;height:27px;flex-basis:27px}
-.leave-reviewer-info{gap:4px}
-.leave-reviewer-info strong{font-size:13px}
-.leave-reviewer-info small{font-size:11px;line-height:1.4}
-.leave-approval-list .workflow-status{font-size:10px}
-.request-actions{gap:9px;margin-top:17px}
-.request-actions input{height:42px;font-size:13px;padding:0 12px;border-radius:9px}
-.approve-button,.reject-button{min-height:40px;padding:10px 15px;font-size:12px;border-radius:9px}
-.workflow-empty,.workflow-loading{min-height:240px;border-radius:17px;padding:34px}
-.workflow-empty strong{font-size:17px}
-.workflow-empty span{font-size:13px;line-height:1.5}
-/* Dashboard, module launcher and data cards share the same readable scale. */
-.stat-grid{gap:18px;margin-bottom:25px}
-.stat-card{min-height:112px;padding:22px 23px;border-radius:15px;grid-template-columns:48px 1fr;column-gap:15px;box-shadow:0 4px 15px rgba(28,39,58,.04)}
-.stat-icon{width:46px;height:46px;border-radius:13px}
-.stat-card>span{font-size:13px}
-.stat-card>strong{font-size:25px;margin:4px 0}
-.stat-card>small{font-size:11px}
-.section-heading{margin:34px 0 17px}
-.section-heading h2{font-size:19px}
-.section-heading p{font-size:13px;line-height:1.5}
-.module-group{margin:28px 0}
-.module-group h3{font-size:12px;letter-spacing:1.1px;margin-bottom:13px}
-.module-grid{gap:15px}
-.module-card{gap:14px;min-height:82px;padding:18px;border-radius:14px}
-.module-card-icon{width:44px;height:44px;border-radius:12px}
-.module-card-copy{gap:6px}
-.module-card-copy strong{font-size:14px}
-.module-card-copy span{font-size:11px;line-height:1.45;white-space:normal}
-.module-arrow{width:18px;height:18px;flex:none}
-@media(max-width:1150px){.planning-board,.workflow-card-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:760px){.workflow-heading h1{font-size:27px}.workflow-heading p{font-size:13px}.workflow-toolbar{margin:20px 0}.workflow-filters input,.workflow-filters select{min-width:0}.workflow-summary-grid{grid-template-columns:1fr 1fr}.stat-card{min-height:96px;padding:16px}.module-card{min-height:76px}}
-@media(max-width:560px){.planning-board,.workflow-card-grid,.workflow-summary-grid{grid-template-columns:1fr}.planning-card,.request-card{min-height:unset;padding:19px}.planning-card h3,.request-card h3{font-size:18px;min-height:0}.workflow-summary{min-height:96px;padding:16px}.workflow-summary strong{font-size:23px}.workflow-toolbar .search-box{max-width:none}.stat-grid{grid-template-columns:1fr}.module-grid{grid-template-columns:1fr}.module-card{padding:16px}}
+/* Assignment registration and lifecycle forms */
+.assignment-form-modal{width:min(1080px,calc(100vw - 32px));max-height:92vh;overflow:auto}.assignment-record-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:20px}.assignment-record{padding:24px;min-height:190px}.assignment-record h3{font-size:20px;margin:14px 0 6px}.assignment-record p{font-size:14px}.assignment-resource-grid{display:grid;grid-template-columns:minmax(120px,1.4fr) repeat(2,minmax(90px,1fr));gap:8px;align-items:center;padding:12px;border:1px solid var(--border,#d9dce5);border-radius:12px}.assignment-resource-grid strong{font-size:12px;color:var(--muted,#687386);text-transform:uppercase}.assignment-resource-grid span{font-weight:600;font-size:14px}.assignment-resource-grid input{min-width:0;width:100%}.assignment-page .page-heading h1{font-size:30px}.assignment-page .page-heading p{font-size:15px}@media(max-width:700px){.assignment-record-grid{grid-template-columns:1fr}.assignment-form-modal{width:calc(100vw - 16px)}.assignment-resource-grid{grid-template-columns:minmax(90px,1fr) repeat(2,minmax(70px,.8fr));gap:5px;padding:8px}}
+
+/* Daily Time Sheet / Daily Time Approval */
+.timesheet-page{gap:22px}.timesheet-summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.timesheet-summary{background:var(--surface,#fff);border:1px solid var(--border,#e5e7eb);border-radius:15px;padding:18px 20px;box-shadow:0 5px 18px rgba(15,23,42,.045)}.timesheet-summary span,.timesheet-summary small{display:block;color:var(--muted,#64748b);font-size:13px}.timesheet-summary strong{display:block;font-size:27px;line-height:1.3;margin:5px 0;color:var(--text,#172033);font-variant-numeric:tabular-nums}.timesheet-list{display:grid;gap:18px}.timesheet-card{background:var(--surface,#fff);border:1px solid var(--border,#e5e7eb);border-radius:17px;padding:21px;box-shadow:0 8px 24px rgba(15,23,42,.05);min-width:0}.timesheet-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:15px;margin-bottom:17px}.timesheet-kicker{font-size:10px;letter-spacing:.12em;font-weight:800;color:#7c3aed}.timesheet-card-head h3{font-size:20px;margin:4px 0 5px}.timesheet-card-head p{display:flex;align-items:center;gap:6px;color:var(--muted,#64748b);font-size:13px;margin:0}.timesheet-table-wrap{overflow:auto;border:1px solid var(--border,#e5e7eb);border-radius:10px}.timesheet-table{width:100%;border-collapse:collapse;min-width:760px}.timesheet-table th{background:#f8fafc;text-align:left;color:#475569;font-size:11px;text-transform:uppercase;letter-spacing:.04em;padding:12px 13px;white-space:nowrap}.timesheet-table td{padding:13px;border-top:1px solid #edf0f4;font-size:13px;color:#263244;vertical-align:top}.timesheet-table td:nth-child(3){min-width:220px;white-space:normal}.billing-pill{display:inline-flex;padding:5px 9px;border-radius:999px;font-size:11px;font-weight:750;white-space:nowrap}.billing-pill.billable{background:#dcfce7;color:#166534}.billing-pill.non_billable{background:#f1f5f9;color:#475569}.timesheet-metrics{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:16px}.timesheet-metrics>div{padding:11px 13px;background:#f8fafc;border:1px solid #edf0f4;border-radius:10px}.timesheet-metrics span,.timesheet-metrics strong{display:block}.timesheet-metrics span{font-size:11px;color:#64748b}.timesheet-metrics strong{font-size:16px;margin-top:5px;color:#172033}.timesheet-review{margin-top:17px;padding:16px;background:#fafbff;border:1px solid #e4e8f1;border-radius:12px;display:grid;gap:12px}.timesheet-review-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.timesheet-review-fields label,.timesheet-form-meta label{display:grid;gap:6px;font-size:12px;font-weight:700;color:#475569}.timesheet-review input,.timesheet-review textarea,.timesheet-form-meta input{width:100%;border:1px solid #d8dee8;border-radius:8px;padding:10px 11px;background:white;color:#172033}.timesheet-review textarea{min-height:65px;resize:vertical}.timesheet-review-result{margin-top:14px;padding:11px 13px;background:#f8fafc;border-radius:9px;color:#475569;font-size:12px}.timesheet-modal{width:min(1180px,calc(100vw - 32px));max-width:1180px;max-height:92vh;overflow:auto}.timesheet-form-meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding:15px;background:#f8fafc;border-radius:12px;margin-bottom:20px}.timesheet-entry-heading{display:flex;align-items:center;justify-content:space-between;margin:16px 0 12px}.timesheet-entry-heading h3{font-size:16px;margin:0}.timesheet-edit-rows{display:grid;gap:12px}.timesheet-edit-row{display:grid;grid-template-columns:120px 120px minmax(180px,1.5fr) minmax(150px,1fr) minmax(150px,1fr) 140px 78px;gap:10px;align-items:end;padding:13px;border:1px solid #e5eaf1;border-radius:12px;background:#fff}.timesheet-edit-row .form-field{min-width:0}.timesheet-edit-row .form-field label{font-size:11px}.timesheet-edit-row input,.timesheet-edit-row select,.timesheet-edit-row textarea{width:100%;min-width:0}.timesheet-row-hours{display:grid;gap:5px;justify-items:start}.timesheet-row-hours span{font-size:11px;color:#64748b}.timesheet-row-hours strong{font-size:15px}.timesheet-row-hours .icon-button{padding:5px}.timesheet-row-hours .icon-button.danger{color:#dc2626}.timesheet-live-totals{display:flex;flex-wrap:wrap;gap:12px;margin-top:16px}.timesheet-live-totals>div{min-width:145px;padding:12px 15px;border:1px solid #e4e8ef;border-radius:10px;background:#f8fafc}.timesheet-live-totals span,.timesheet-live-totals strong{display:block}.timesheet-live-totals span{font-size:11px;color:#64748b}.timesheet-live-totals strong{font-size:19px;margin-top:4px}
+@media(max-width:1100px){.timesheet-edit-row{grid-template-columns:repeat(3,minmax(0,1fr))}.timesheet-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px){.timesheet-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.timesheet-form-meta,.timesheet-review-fields{grid-template-columns:1fr}.timesheet-edit-row{grid-template-columns:repeat(2,minmax(0,1fr))}.timesheet-edit-row .work-detail-field{grid-column:1/-1}.timesheet-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.timesheet-card{padding:14px}.timesheet-card-head h3{font-size:17px}}

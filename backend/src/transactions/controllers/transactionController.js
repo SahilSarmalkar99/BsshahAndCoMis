@@ -2,6 +2,7 @@ const TransactionRecord = require("../models/TransactionRecord");
 const Employee = require("../../master/models/employeeSchema");
 const asyncHandler = require("../../utils/asyncHandler");
 const { TRANSACTION_MODULES } = require("../../config/masterPermissions");
+const Sequence = require("../models/Sequence");
 const allowedTypes = new Set(TRANSACTION_MODULES.map((item) => item.key));
 
 function validateType(type) {
@@ -9,7 +10,7 @@ function validateType(type) {
 }
 
 function scopedPayload(body, type, userId, isCreate = false) {
-  const allowed = ["referenceNo", "title", "transactionDate", "client", "employee", "fromDate", "toDate", "amount", "description", "remarks", "status"];
+  const allowed = ["referenceNo", "title", "transactionDate", "client", "employee", "fromDate", "toDate", "amount", "description", "remarks", "status", "assignmentSeries", "personName", "assignmentType", "subAssignment", "assignmentClass", "financialYear", "assessmentYear", "responsiblePartner", "responsibleManager", "chargeable", "chargeMode", "scheduledDate", "estimatedHours", "resourceEstimates", "dateOfSign", "dateOfUpload", "udinAckNo", "completionEntries", "completed", "completionDate", "completionTime", "closingRemarks"];
   const payload = {};
   for (const key of allowed) {
     if (body[key] !== undefined) payload[key] = body[key];
@@ -36,7 +37,7 @@ exports.list = asyncHandler(async (req, res) => {
   const pageNumber = Math.max(parseInt(page, 10) || 1, 1);
   const pageSize = Math.min(Math.max(parseInt(limit, 10) || 100, 1), 200);
   const [data, total] = await Promise.all([
-    TransactionRecord.find(query).populate("client", "name").populate("employee", "name").sort({ createdAt: -1 }).skip((pageNumber - 1) * pageSize).limit(pageSize),
+    TransactionRecord.find(query).populate("client", "name contactPersons").populate("employee", "name").populate("assignmentClass", "name").sort({ createdAt: -1 }).skip((pageNumber - 1) * pageSize).limit(pageSize),
     TransactionRecord.countDocuments(query)
   ]);
   res.json({ success: true, data, pagination: { page: pageNumber, limit: pageSize, total, pages: Math.ceil(total / pageSize) } });
@@ -47,6 +48,15 @@ exports.create = asyncHandler(async (req, res) => {
   if (!validateType(transactionType)) return res.status(404).json({ success: false, message: "Transaction section not found" });
   if (!String(req.body.title || "").trim()) return res.status(400).json({ success: false, message: "Title is required" });
   const payload = scopedPayload(req.body, transactionType, req.user._id, true);
+  if (transactionType === "assignment-registration") {
+    const year = new Date(payload.transactionDate || Date.now()).getFullYear();
+    const sequence = await Sequence.findOneAndUpdate({ _id: `assignment-registration-${year}` }, { $inc: { value: 1 } }, { new: true, upsert: true, setDefaultsOnInsert: true });
+    payload.assignmentYear = year;
+    payload.assignmentNumber = sequence.value;
+    payload.referenceNo = `${year}ASGN/${String(sequence.value).padStart(6, "0")}`;
+    payload.title = payload.title || `${payload.assignmentType || "Assignment"}${payload.subAssignment ? ` - ${payload.subAssignment}` : ""}`;
+    payload.status = "PENDING";
+  }
   // Regular employee accounts do not need Employee-master read permission merely
   // to create a transaction. Resolve their own Employee record from the login email.
   if (req.user.role === "EMPLOYEE") {
@@ -62,9 +72,13 @@ exports.create = asyncHandler(async (req, res) => {
 exports.update = asyncHandler(async (req, res) => {
   const { transactionType, id } = req.params;
   if (!validateType(transactionType)) return res.status(404).json({ success: false, message: "Transaction section not found" });
+  const updatePayload = scopedPayload(req.body, transactionType, req.user._id);
+  if (transactionType === "assignment-closing-opening") {
+    updatePayload.status = req.body.completed ? "CLOSED" : "OPEN";
+  }
   const data = await TransactionRecord.findOneAndUpdate(
     { _id: id, transactionType },
-    { $set: scopedPayload(req.body, transactionType, req.user._id) },
+    { $set: updatePayload },
     { new: true, runValidators: true }
   );
   if (!data) return res.status(404).json({ success: false, message: "Transaction not found" });
