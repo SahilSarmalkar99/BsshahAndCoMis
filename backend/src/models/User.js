@@ -14,6 +14,7 @@ const UserSchema = new mongoose.Schema({
   email: { type: String, required: true, unique: true, lowercase: true, trim: true },
   password: { type: String, required: true, select: false },
   role: { type: String, enum: ["ADMIN", "PARTNER", "EMPLOYEE"], default: "EMPLOYEE", index: true },
+  userCategory: { type: String, enum: ["HR_ADMIN", "PROFESSIONAL_TEAM", "DEPARTMENT"], default: "DEPARTMENT", index: true },
   employeeId: { type: mongoose.Schema.Types.ObjectId, ref: "Employee", default: null, index: true },
   permissions: { type: [PermissionSchema], default: [] },
   isActive: { type: Boolean, default: true }

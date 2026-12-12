@@ -4,7 +4,7 @@ import { Check, ChevronDown, KeyRound, Plus, Search, ShieldCheck, UserRound, X }
 import api from "../services/api";
 import { MODULES, ACTIONS } from "../utils/modules";
 
-const emptyForm = { name: "", email: "", password: "", role: "EMPLOYEE", employeeId: "", permissions: [] };
+const emptyForm = { name: "", email: "", password: "", role: "EMPLOYEE", userCategory: "DEPARTMENT", employeeId: "", permissions: [] };
 
 export default function Employees() {
   const [users, setUsers] = useState([]);
@@ -54,14 +54,14 @@ export default function Employees() {
   };
 
   const openCreate = () => { setEditing(null); setForm(emptyForm); setError(""); setModal(true); };
-  const openEdit = (user) => { setEditing(user); setForm({ name: user.name, email: user.email, password: "", role: user.role || "EMPLOYEE", employeeId: user.employeeId?._id||user.employeeId||"", permissions: user.permissions || [] }); setError(""); setModal(true); };
+  const openEdit = (user) => { setEditing(user); setForm({ name: user.name, email: user.email, password: "", role: user.role || "EMPLOYEE", userCategory:user.userCategory || (user.role==="PARTNER"?"PROFESSIONAL_TEAM":"DEPARTMENT"), employeeId: user.employeeId?._id||user.employeeId||"", permissions: user.permissions || [] }); setError(""); setModal(true); };
 
   const save = async (e) => {
     e.preventDefault(); setError(""); setSaving(true);
     try {
       if (editing) {
         await api.patch(`/auth/users/${editing.id}/permissions`, { permissions: form.permissions });
-        await api.patch(`/auth/users/${editing.id}`, { name: form.name, email: form.email, employeeId: form.employeeId||null, ...(form.password ? { password: form.password } : {}) });
+        await api.patch(`/auth/users/${editing.id}`, { name: form.name, email: form.email, userCategory:form.userCategory, employeeId: form.employeeId||null, ...(form.password ? { password: form.password } : {}) });
       } else {
         await api.post("/auth/users", form);
       }
@@ -91,7 +91,7 @@ export default function Employees() {
         {loading ? <tr><td colSpan="5" className="table-empty">Loading employees…</td></tr> :
         filtered.map((u) => <tr key={u.id}>
           <td><div className="person-cell"><div className="avatar small">{u.name.slice(0,1).toUpperCase()}</div><div><strong>{u.name}</strong><span>{u.email}</span></div></div></td>
-          <td><span className={`role-tag ${u.role === "ADMIN" ? "admin" : ""}`}>{u.role}</span></td>
+          <td><span className={`role-tag ${u.role === "ADMIN" ? "admin" : ""}`}>{u.role === "ADMIN" ? "SYSTEM ADMIN" : (u.userCategory||"DEPARTMENT").replaceAll("_"," ")}</span></td>
           <td>{u.role === "ADMIN" ? "All sections" : `${u.permissions.filter((p)=>p.actions.includes("read")).length} sections`}</td>
           <td><span className={`status-tag ${u.isActive ? "active" : "inactive"}`}><i/>{u.isActive ? "Active" : "Disabled"}</span></td>
           <td className="align-right">{u.role !== "ADMIN" && <div className="row-actions"><button className="text-button" onClick={()=>openEdit(u)}>Manage access</button><button className="subtle-button" onClick={()=>toggleActive(u)}>{u.isActive ? "Disable" : "Enable"}</button></div>}</td>
@@ -105,6 +105,7 @@ export default function Employees() {
         <div className="modal-header"><div><div className="form-kicker">{editing ? "EMPLOYEE SETTINGS" : "NEW ACCOUNT"}</div><h2>{editing ? "Manage employee access" : "Create employee"}</h2><p>Choose the exact sections and actions this employee needs.</p></div><button className="icon-button" onClick={()=>setModal(false)}><X size={19}/></button></div>
         <form onSubmit={save}>
           <div className="form-grid">
+            <div className="form-field"><label>Firm team / role</label><select value={form.userCategory} onChange={e=>setForm({...form,userCategory:e.target.value,role:e.target.value==="PROFESSIONAL_TEAM"?"PARTNER":"EMPLOYEE"})}><option value="HR_ADMIN">HR Admin</option><option value="PROFESSIONAL_TEAM">Professional Team (Partner / Manager)</option><option value="DEPARTMENT">Department</option></select><small>Only Professional Team users are selectable as Responsible Partner and Responsible Manager.</small></div>
             <div className="form-field"><label>Full name</label><input value={form.name} onChange={(e)=>setForm({...form,name:e.target.value})} required placeholder="Employee name"/></div>
             <div className="form-field"><label>Email address</label><input type="email" value={form.email} onChange={(e)=>setForm({...form,email:e.target.value})} required placeholder="employee@company.com"/></div>
             <div className="form-field full"><label>{editing ? "Reset password (optional)" : "Temporary password"}</label><input type="password" value={form.password} onChange={(e)=>setForm({...form,password:e.target.value})} minLength="8" required={!editing} placeholder="At least 8 characters"/></div>

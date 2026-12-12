@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { useParams } from "react-router-dom";
 import { Plus, Trash2, Search, RefreshCw, FileText, CheckCircle2, XCircle, CalendarDays, IndianRupee, Users } from "lucide-react";
 import api from "../services/api";
 import { useAuth } from "../context/AuthContext";
+import { validateRequiredFields, clearFieldValidation } from "../utils/validateForm";
 
 const today=()=>new Date().toISOString().slice(0,10);
 const money=n=>Number(n||0).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -46,9 +48,9 @@ export default function ExpenseVoucherPage(){
    <div className="expense-lines-table"><table><thead><tr><th>Account Head</th><th>Amount</th><th>Customer</th><th>Narration</th></tr></thead><tbody>{(r.voucherLines||[]).map((l,i)=><tr key={l._id||i}><td>{l.accountHead?.name||"—"}</td><td>₹{money(l.amount)}</td><td>{l.customer?.name||"—"}</td><td>{l.narration||"—"}</td></tr>)}</tbody></table></div>
    <footer>{r.remarks&&<p>{r.remarks}</p>}{approval&&canApprove?<div className="expense-review"><textarea rows="2" placeholder="Approval remarks (optional)" value={remarks[r._id]||""} onChange={e=>setRemarks(v=>({...v,[r._id]:e.target.value}))}/><div><button className="primary-button" onClick={()=>review(r,"APPROVED")}><CheckCircle2 size={16}/> Approve</button><button className="danger-button" onClick={()=>review(r,"REJECTED")}><XCircle size={16}/> Reject</button></div></div>:!approval&&canUpdate&&<button className="secondary-button" onClick={()=>openEdit(r)}>Edit voucher</button>}{r.voucherApprovedBy?.name&&<small>Reviewed by {r.voucherApprovedBy.name} · {r.approvalRemarks||"No remarks"}</small>}</footer>
   </article>)}</div>}
-  {modal&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setModal(false);}}><div className="form-modal expense-voucher-modal">
+  {modal&&createPortal(<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setModal(false);}}><div className="form-modal expense-voucher-modal">
    <div className="modal-header"><div><div className="form-kicker">{editing?"UPDATE VOUCHER":"NEW EXPENSE VOUCHER"}</div><h2>{editing?"Edit":"Create"} Expense Voucher</h2><p>Enter the payee, expense lines and payment details.</p></div><button className="icon-button" onClick={()=>setModal(false)}>×</button></div>
-   <form onSubmit={save}><div className="expense-form-grid">
+   <form noValidate onSubmitCapture={validateRequiredFields} onInput={clearFieldValidation} onChange={clearFieldValidation} onSubmit={save}><div className="expense-form-grid">
     <div className="form-field"><label>Voucher Date *</label><input required type="date" value={form.transactionDate} onChange={e=>setForm({...form,transactionDate:e.target.value})}/></div>
     <div className="form-field"><label>Pay To *</label><div className="expense-radio"><label><input type="radio" checked={form.payToType==="EMPLOYEE"} onChange={()=>setForm({...form,payToType:"EMPLOYEE",thirdParty:""})}/> Employee</label><label><input type="radio" checked={form.payToType==="THIRD_PARTY"} onChange={()=>setForm({...form,payToType:"THIRD_PARTY",employee:""})}/> Third Party</label></div></div>
     <div className="form-field"><label>Related Assignment (for client billing)</label><select value={form.assignment||""} onChange={e=>setForm({...form,assignment:e.target.value})}><option value="">Not linked to assignment</option>{assignments.map(a=><option key={a._id} value={a._id}>{a.referenceNo} · {a.title}</option>)}</select></div>
@@ -59,6 +61,6 @@ export default function ExpenseVoucherPage(){
    <div className="expense-form-bottom"><div className="form-field"><label>Payment Mode</label><div className="expense-radio"><label><input type="radio" checked={form.paymentMode==="CASH"} onChange={()=>setForm({...form,paymentMode:"CASH",chequeNo:""})}/> Cash</label><label><input type="radio" checked={form.paymentMode==="CHEQUE"} onChange={()=>setForm({...form,paymentMode:"CHEQUE"})}/> Cheque</label></div></div>{form.paymentMode==="CHEQUE"&&<div className="form-field"><label>Cheque No. *</label><input required value={form.chequeNo} onChange={e=>setForm({...form,chequeNo:e.target.value})}/></div>}<div className="expense-total-box"><span>Total</span><strong>₹{money(total)}</strong></div></div>
    <div className="form-field"><label>Remarks</label><textarea rows="2" value={form.remarks} onChange={e=>setForm({...form,remarks:e.target.value})}/></div>
    {error&&<div className="error-message">{error}</div>}<div className="modal-footer"><button type="button" className="secondary-button" onClick={()=>setModal(false)}>Cancel</button><button className="primary-button" disabled={saving||total<=0}>{saving?"Saving…":"Save voucher"}</button></div></form>
-  </div></div>}
+  </div></div>,document.body)}
  </div>;
 }

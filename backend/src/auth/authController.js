@@ -10,6 +10,7 @@ function publicUser(user) {
     name: user.name,
     email: user.email,
     role: user.role,
+    userCategory: user.userCategory || (user.role === "PARTNER" ? "PROFESSIONAL_TEAM" : "DEPARTMENT"),
     employeeId: user.employeeId || null,
     permissions: user.role === "ADMIN"
       ? ALL_MODULES.map((m) => ({ module: m.key, actions: ACTIONS }))
@@ -53,7 +54,7 @@ exports.listUsers = async (req, res) => {
 };
 
 exports.createUser = async (req, res) => {
-  const { name, email, password, permissions = [], role = "EMPLOYEE", employeeId = null } = req.body;
+  const { name, email, password, permissions = [], role = "EMPLOYEE", userCategory = "DEPARTMENT", employeeId = null } = req.body;
   if (!name || !email || !password || String(password).length < 8) {
     return res.status(400).json({
       success: false,
@@ -69,7 +70,7 @@ exports.createUser = async (req, res) => {
   const hash = await bcrypt.hash(password, 12);
   const user = await User.create({
     name, email: String(email).toLowerCase().trim(),
-    password: hash, role, employeeId: employeeId || null, permissions: normalizedPermissions
+    password: hash, role, userCategory: ["HR_ADMIN","PROFESSIONAL_TEAM","DEPARTMENT"].includes(userCategory) ? userCategory : "DEPARTMENT", employeeId: employeeId || null, permissions: normalizedPermissions
   });
   res.status(201).json({ success: true, data: publicUser(user) });
 };
@@ -91,6 +92,7 @@ exports.updateEmployee = async (req, res) => {
   if (user.role === "ADMIN") return res.status(400).json({ success: false, message: "Cannot edit an admin here" });
 
   if (req.body.name !== undefined) user.name = req.body.name;
+  if (req.body.userCategory !== undefined) { if (!["HR_ADMIN","PROFESSIONAL_TEAM","DEPARTMENT"].includes(req.body.userCategory)) return res.status(400).json({success:false,message:"Invalid firm team."}); user.userCategory = req.body.userCategory; user.role = req.body.userCategory === "PROFESSIONAL_TEAM" ? "PARTNER" : "EMPLOYEE"; }
   if (req.body.email !== undefined) user.email = String(req.body.email).toLowerCase().trim();
   if (req.body.employeeId !== undefined) {
     if (req.body.employeeId && !await Employee.exists({ _id: req.body.employeeId })) {
@@ -136,6 +138,6 @@ exports.permissionCatalog = async (req, res) => {
 exports.listPartners = async (req, res) => {
   const User = require("../models/User");
 const Employee = require("../master/models/employeeSchema");
-  const partners = await User.find({ role: "PARTNER", isActive: true }).select("name email").sort({ name: 1 });
+  const partners = await User.find({ $or:[{userCategory:"PROFESSIONAL_TEAM"},{userCategory:{$exists:false},role:"PARTNER"}], isActive: true }).select("name email").sort({ name: 1 });
   res.json({ success: true, data: partners });
 };
