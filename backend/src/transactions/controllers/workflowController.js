@@ -86,7 +86,15 @@ function deny(res) { return res.status(403).json({ success: false, message: "You
 exports.assignmentApprovalList = asyncHandler(async (req,res) => {
   if (!isReviewer(req.user)) return deny(res);
   const data = await TransactionRecord.find({ transactionType:"assignment-registration", approvalStatus:"PENDING" })
-    .populate("client","name").populate("employee","name").sort({createdAt:1});
+    .populate("client","name state contactPersons registrationCertificateNo")
+    .populate("employee","name employeeCode")
+    .populate("activityId","name category")
+    .populate("subActivityId","name category")
+    .populate("assignmentClass","name")
+    .populate("responsiblePartner","name email")
+    .populate("responsibleManager","name email")
+    .populate("createdBy","name email")
+    .sort({createdAt:1});
   res.json({success:true,data});
 });
 exports.reviewAssignment = asyncHandler(async (req,res) => {
@@ -367,19 +375,21 @@ exports.reviewLeave = asyncHandler(async(req,res)=>{
   res.json({success:true,data:leave});
 });
 
-const canApproveTimeSheet = (user) => ["ADMIN", "PARTNER"].includes(user?.role) ||
+const canApproveTimeSheet = (user) => user?.role === "PARTNER" ||
   Boolean((user?.permissions || []).find(p => p.module === "daily-overtime-approval" && p.actions?.includes("update")));
 const timeMinutes = (value) => { const [h,m] = String(value || "0:0").split(":").map(Number); return h*60+m; };
-const timeSheetPopulate = (query) => query.populate("employee", "name employeeCode").populate("entries.assignment", "referenceNo title assignmentNumber assignmentYear").populate("entries.client", "name").populate("reviewedBy", "name");
+const timeSheetPopulate = (query) => query.populate("employee", "name employeeCode").populate("entries.assignment", "referenceNo title assignmentNumber assignmentYear assessmentYear financialYear").populate("entries.client", "name").populate("reviewedBy", "name");
 exports.dailyTimeSheetOptions = asyncHandler(async(req,res)=>{
   const employee=await currentEmployee(req.user);
-  const assignmentQuery={transactionType:"assignment-registration",approvalStatus:"APPROVED"};
+  const assignmentQuery={transactionType:"assignment-registration",approvalStatus:"APPROVED",allotmentStatus:"ASSIGNED"};
   if(!["ADMIN","PARTNER"].includes(req.user.role)){
     assignmentQuery.$or=[...(employee?._id?[{employee:employee._id}]:[]),{assignedPartner:req.user._id}];
+  } else if(req.user.role==="PARTNER") {
+    assignmentQuery.assignedPartner=req.user._id;
   }
   const [clients,assignments,employees]=await Promise.all([
     Client.find({status:"ACTIVE"}).select("name").sort({name:1}),
-    TransactionRecord.find(assignmentQuery).populate("client","name").select("referenceNo title assignmentNumber assignmentYear client").sort({createdAt:-1}).limit(500),
+    TransactionRecord.find(assignmentQuery).populate("client","name").select("referenceNo title assignmentNumber assignmentYear assessmentYear financialYear client").sort({createdAt:-1}).limit(500),
     req.user.role === "ADMIN" ? Employee.find({status:"ACTIVE"}).select("name employeeCode").sort({name:1}) : Promise.resolve([])
   ]);
   res.json({success:true,data:{clients,assignments,employees}});
@@ -411,9 +421,56 @@ exports.createDailyTimeSheet = asyncHandler(async(req,res)=>{
   const earlyComingHours=Number((Math.max(0,540-firstStart)/60).toFixed(2));
   const extraWorkingHours=Number((Math.max(0,total-8)).toFixed(2));
   try {
-    const data=await DailyTimeSheet.create({employee:employee._id,workDate:day,entries:normalized,totalHours:Number(total.toFixed(2)),billableHours:Number(billable.toFixed(2)),nonBillableHours:Number(nonBillable.toFixed(2)),lateComingHours,earlyComingHours,extraWorkingHours,createdBy:req.user._id});
+    let data=await DailyTimeSheet.findOne({employee:employee._id,workDate:day});
+    if(data){
+      if(data.status!=="PENDING") return res.status(409).json({success:false,message:"This day's time sheet has already been reviewed and cannot be changed. Add new tasks on the next working day."});
+      data.entries.push(...normalized);
+      data.totalHours=Number((data.totalHours+total).toFixed(2));
+      data.billableHours=Number((data.billableHours+billable).toFixed(2));
+      data.nonBillableHours=Number((data.nonBillableHours+nonBillable).toFixed(2));
+      const allStarts=data.entries.map(e=>timeMinutes(e.fromTime));
+      const first=Math.min(...allStarts);
+      data.lateComingHours=Number((Math.max(0,first-540)/60).toFixed(2));
+      data.earlyComingHours=Number((Math.max(0,540-first)/60).toFixed(2));
+      data.extraWorkingHours=Number((Math.max(0,data.totalHours-8)).toFixed(2));
+      await data.save();
+    } else {
+      data=await DailyTimeSheet.create({employee:employee._id,workDate:day,entries:normalized,totalHours:Number(total.toFixed(2)),billableHours:Number(billable.toFixed(2)),nonBillableHours:Number(nonBillable.toFixed(2)),lateComingHours,earlyComingHours,extraWorkingHours,createdBy:req.user._id});
+    }
     res.status(201).json({success:true,data});
   } catch(e) { if(e.code===11000) return res.status(409).json({success:false,message:"A daily time sheet has already been submitted for this employee and date."}); throw e; }
+});
+
+exports.updateDailyTimeSheet = asyncHandler(async(req,res)=>{
+  const sheet=await DailyTimeSheet.findOne({_id:req.params.id,status:"PENDING"});
+  if(!sheet) return res.status(404).json({success:false,message:"Pending daily time sheet not found."});
+  if(String(sheet.createdBy)!==String(req.user._id) && req.user.role!=="ADMIN") return res.status(403).json({success:false,message:"You can only edit your own pending time sheet."});
+  const todayKey=new Date().toISOString().slice(0,10);
+  const sheetDay=new Date(sheet.workDate).toISOString().slice(0,10);
+  if(sheetDay!==todayKey) return res.status(409).json({success:false,message:"Only the current day's pending time sheet can be edited. Previous days remain available for review."});
+  const entries=Array.isArray(req.body.entries)?req.body.entries:[];
+  if(!entries.length) return res.status(400).json({success:false,message:"Add at least one work task."});
+  let total=0,billable=0,nonBillable=0;
+  const normalized=[];
+  for(const entry of entries){
+    const from=timeMinutes(entry.fromTime),to=timeMinutes(entry.toTime);
+    if(!entry.fromTime||!entry.toTime||to<=from||!String(entry.workDetails||"").trim()) return res.status(400).json({success:false,message:"Every task needs valid From/To times and work details. End time must be later than start time."});
+    if(!["BILLABLE","NON_BILLABLE"].includes(entry.billingType)) return res.status(400).json({success:false,message:"Choose Billable or Non-billable for every task."});
+    const duration=Number(((to-from)/60).toFixed(2));total+=duration;
+    if(entry.billingType==="BILLABLE") billable+=duration; else nonBillable+=duration;
+    normalized.push({fromTime:entry.fromTime,toTime:entry.toTime,workDetails:String(entry.workDetails).trim(),assignment:mongoose.isValidObjectId(entry.assignment)?entry.assignment:null,assignmentTitle:String(entry.assignmentTitle||""),client:mongoose.isValidObjectId(entry.client)?entry.client:null,clientName:String(entry.clientName||""),billingType:entry.billingType,hours:duration});
+  }
+  const first=Math.min(...normalized.map(e=>timeMinutes(e.fromTime)));
+  sheet.entries=normalized;
+  sheet.totalHours=Number(total.toFixed(2));
+  sheet.billableHours=Number(billable.toFixed(2));
+  sheet.nonBillableHours=Number(nonBillable.toFixed(2));
+  sheet.lateComingHours=Number((Math.max(0,first-540)/60).toFixed(2));
+  sheet.earlyComingHours=Number((Math.max(0,540-first)/60).toFixed(2));
+  sheet.extraWorkingHours=Number((Math.max(0,total-8)).toFixed(2));
+  await sheet.save();
+  await sheet.populate([{path:"employee",select:"name employeeCode"},{path:"entries.assignment",select:"referenceNo title assignmentNumber assignmentYear assessmentYear financialYear"},{path:"entries.client",select:"name"}]);
+  res.json({success:true,data:sheet,message:"Today's time sheet has been updated."});
 });
 exports.listDailyTimeSheets = asyncHandler(async(req,res)=>{
   const query={};
@@ -454,6 +511,7 @@ exports.listOvertime = asyncHandler(async(req,res)=>{
     if(!employee) return res.status(400).json({success:false,message:"No unique Employee master record matches this login. Ask Admin to align your Employee master name or email with your login account."});
     query.employee=employee._id;
   }
+  if(!["ADMIN","PARTNER"].includes(req.user.role)) return deny(res);
   if(req.query.status==="PENDING") query.status="PENDING";
   if(req.query.employeeId) query.employee=req.query.employeeId;
   if(req.query.date){const day=new Date(req.query.date);day.setUTCHours(0,0,0,0);const next=new Date(day);next.setUTCDate(next.getUTCDate()+1);query.workDate={$gte:day,$lt:next};}
@@ -461,7 +519,7 @@ exports.listOvertime = asyncHandler(async(req,res)=>{
   res.json({success:true,data});
 });
 exports.reviewOvertime = asyncHandler(async(req,res)=>{
-  if(req.user.role!=="ADMIN") return deny(res);
+  if(!["ADMIN","PARTNER"].includes(req.user.role)) return deny(res);
   const {decision,remarks=""}=req.body;
   if(!["APPROVED","REJECTED"].includes(decision)) return res.status(400).json({success:false,message:"Choose approve or reject."});
   const data=await OvertimeRequest.findOneAndUpdate({_id:req.params.id,status:"PENDING"},{$set:{status:decision,remarks,reviewedBy:req.user._id,reviewedAt:new Date()}},{new:true})

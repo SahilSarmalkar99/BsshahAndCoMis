@@ -20,3 +20,7 @@ Frontend defaults to `http://localhost:5173` and API `http://localhost:5000/api`
 - API calls include JWT bearer token; backend independently enforces permissions.
 
 Set `VITE_API_URL` if the backend is hosted elsewhere.
+
+## Styling toolchain
+
+The frontend uses Tailwind CSS 3 with PostCSS and Autoprefixer. After pulling this UI refresh, run `npm install` in the `frontend` directory to install/reconcile the Tailwind dependencies, then start the app with `npm run dev`. The Tailwind content scan covers `index.html` and all files under `src/`.

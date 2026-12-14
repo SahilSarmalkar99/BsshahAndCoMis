@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown, KeyRound, Plus, Search, ShieldCheck, UserRound, X } from "lucide-react";
+import { Check, ChevronDown, KeyRound, Plus, Search, ShieldCheck, UserRound, X, Trash2 } from "lucide-react";
 import api from "../services/api";
 import { MODULES, ACTIONS } from "../utils/modules";
+import { validateRequiredFields, clearFieldValidation } from "../utils/validateForm";
 
 const emptyForm = { name: "", email: "", password: "", role: "EMPLOYEE", userCategory: "DEPARTMENT", employeeId: "", permissions: [] };
 
@@ -75,6 +76,13 @@ export default function Employees() {
     catch (e) { setError(e.response?.data?.message || "Could not update account."); }
   };
 
+  const removeEmployee = async (user) => {
+    if (!window.confirm(`PERMANENT DELETE\n\nDelete ${user.name}, their employee master, login account and ALL associated MIS records including time sheets, planning, leave, overtime and related transactions? This cannot be undone.`)) return;
+    if (window.prompt(`Type DELETE to permanently delete ${user.name}:`) !== "DELETE") return;
+    try { await api.delete(`/auth/users/${user.id}`); await load(); }
+    catch (e) { setError(e.response?.data?.message || "Could not remove employee."); }
+  };
+
   const grouped = catalog.reduce((acc, m) => { (acc[m.group] ||= []).push(m); return acc; }, {});
 
   return <div className="page-enter">
@@ -94,7 +102,7 @@ export default function Employees() {
           <td><span className={`role-tag ${u.role === "ADMIN" ? "admin" : ""}`}>{u.role === "ADMIN" ? "SYSTEM ADMIN" : (u.userCategory||"DEPARTMENT").replaceAll("_"," ")}</span></td>
           <td>{u.role === "ADMIN" ? "All sections" : `${u.permissions.filter((p)=>p.actions.includes("read")).length} sections`}</td>
           <td><span className={`status-tag ${u.isActive ? "active" : "inactive"}`}><i/>{u.isActive ? "Active" : "Disabled"}</span></td>
-          <td className="align-right">{u.role !== "ADMIN" && <div className="row-actions"><button className="text-button" onClick={()=>openEdit(u)}>Manage access</button><button className="subtle-button" onClick={()=>toggleActive(u)}>{u.isActive ? "Disable" : "Enable"}</button></div>}</td>
+          <td className="align-right">{u.role !== "ADMIN" && <div className="row-actions"><button className="text-button" onClick={()=>openEdit(u)}>Manage access</button><button className="subtle-button" onClick={()=>toggleActive(u)}>{u.isActive ? "Disable" : "Enable"}</button><button className="subtle-button danger-hover" onClick={()=>removeEmployee(u)} title="Permanently delete employee and associated data"><Trash2 size={14}/> Remove</button></div>}</td>
         </tr>)}
         {!loading && !filtered.length && <tr><td colSpan="5" className="table-empty">No employees found.</td></tr>}
       </tbody>
@@ -103,7 +111,7 @@ export default function Employees() {
     {modal && createPortal(<div className="modal-backdrop permission-backdrop" onMouseDown={(e)=>{if(e.target===e.currentTarget)setModal(false);}}>
       <div className="permission-modal">
         <div className="modal-header"><div><div className="form-kicker">{editing ? "EMPLOYEE SETTINGS" : "NEW ACCOUNT"}</div><h2>{editing ? "Manage employee access" : "Create employee"}</h2><p>Choose the exact sections and actions this employee needs.</p></div><button className="icon-button" onClick={()=>setModal(false)}><X size={19}/></button></div>
-        <form onSubmit={save}>
+        <form noValidate onSubmitCapture={validateRequiredFields} onInput={clearFieldValidation} onChange={clearFieldValidation} onSubmit={save}>
           <div className="form-grid">
             <div className="form-field"><label>Firm team / role</label><select value={form.userCategory} onChange={e=>setForm({...form,userCategory:e.target.value,role:e.target.value==="PROFESSIONAL_TEAM"?"PARTNER":"EMPLOYEE"})}><option value="HR_ADMIN">HR Admin</option><option value="PROFESSIONAL_TEAM">Professional Team (Partner / Manager)</option><option value="DEPARTMENT">Department</option></select><small>Only Professional Team users are selectable as Responsible Partner and Responsible Manager.</small></div>
             <div className="form-field"><label>Full name</label><input value={form.name} onChange={(e)=>setForm({...form,name:e.target.value})} required placeholder="Employee name"/></div>
@@ -118,7 +126,7 @@ export default function Employees() {
               {modules.map((m)=><div className="permission-module" key={m.key}>
                 <div className="permission-module-name">
                   <strong>{m.label}</strong>
-                  <small>{selected(m.key,"read") ? "Visible in user's navigation" : "Hidden from user's navigation"}</small>
+                  <small>{selected(m.key,"read") ? "Visibl  e in user's navigation" : "Hidden from user's navigation"}</small>
                 </div>
                 <div className="permission-actions">
                   {ACTIONS.map((action)=><label className={`permission-check ${selected(m.key,action)?"is-selected":""}`} key={action}>

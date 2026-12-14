@@ -5,6 +5,7 @@ import { Plus, Search, Pencil, X, RefreshCw, FileText } from "lucide-react";
 import api from "../services/api";
 import { TRANSACTION_MODULES, can } from "../utils/modules";
 import { useAuth } from "../context/AuthContext";
+import { validateRequiredFields, clearFieldValidation } from "../utils/validateForm";
 
 const blank = () => ({ referenceNo: "", title: "", transactionDate: new Date().toISOString().slice(0,10), client: "", employee: "", fromDate: "", toDate: "", amount: "0", description: "", remarks: "", status: "DRAFT" });
 const dateValue = (value) => value ? new Date(value).toISOString().slice(0,10) : "";
@@ -81,7 +82,7 @@ export default function TransactionsPage() {
     </tbody></table></div>
     {modal&&createPortal(<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setModal(false);}}><div className="form-modal transaction-modal">
       <div className="modal-header"><div><div className="form-kicker">{editing?"UPDATE TRANSACTION":"NEW TRANSACTION"}</div><h2>{editing?"Edit":"Add"} {module.label}</h2><p>Enter the transaction details and save.</p></div><button className="icon-button" onClick={()=>setModal(false)}><X size={19}/></button></div>
-      <form onSubmit={save}><div className="form-grid">
+      <form noValidate onSubmitCapture={validateRequiredFields} onInput={clearFieldValidation} onChange={clearFieldValidation} onSubmit={save}><div className="form-grid">
         <div className="form-field"><label>Reference number</label><input value={form.referenceNo} onChange={e=>setForm({...form,referenceNo:e.target.value})} placeholder="Auto / manual reference"/></div>
         <div className="form-field"><label>Title *</label><input required value={form.title} onChange={e=>setForm({...form,title:e.target.value})} placeholder="Enter title"/></div>
         <div className="form-field"><label>Transaction date *</label><input required type="date" value={form.transactionDate} onChange={e=>setForm({...form,transactionDate:e.target.value})}/></div>

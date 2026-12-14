@@ -4,6 +4,7 @@ const { baseOptions, statusField } = require("./schemaOptions");
 
 const ActivitySchema = new Schema({
   name: { type: String, required: true, trim: true, unique: true },
+  category: { type: String, trim: true, default: "", index: true },
   description: { type: String, trim: true, default: "" },
   status: statusField
 }, baseOptions);

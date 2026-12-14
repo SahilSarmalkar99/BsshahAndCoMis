@@ -141,3 +141,14 @@ const Employee = require("../master/models/employeeSchema");
   const partners = await User.find({ $or:[{userCategory:"PROFESSIONAL_TEAM"},{userCategory:{$exists:false},role:"PARTNER"}], isActive: true }).select("name email").sort({ name: 1 });
   res.json({ success: true, data: partners });
 };
+
+
+exports.removeEmployeeAccount = async (req, res) => {
+  const User = require("../models/User");
+  const { permanentlyDeleteEmployee } = require("../utils/permanentDelete");
+  const user = await User.findById(req.params.id);
+  if (!user) return res.status(404).json({ success:false, message:"Employee account not found." });
+  if (user.role === "ADMIN") return res.status(400).json({ success:false, message:"System Admin accounts cannot be permanently deleted here." });
+  const result = await permanentlyDeleteEmployee(user.employeeId, user._id);
+  return res.json({ success:true, message:"Employee master, login account and associated MIS records permanently deleted.", data:result });
+};

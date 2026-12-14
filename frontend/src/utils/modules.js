@@ -20,7 +20,6 @@ export const TRANSACTION_MODULES = [
   { key: "assignment-registration", label: "Assignment Registration", group: "Assignments" },
   { key: "assignment-approval", label: "Assignment Approval", group: "Assignments" },
   { key: "assignment-allotment", label: "Assignment Allotment", group: "Assignments" },
-  { key: "assignment-completion-reschedule", label: "Assignment Closing / Opening", group: "Assignments" },
   { key: "customer-documents-inward", label: "Customer's Documents Inward", group: "Operations" },
   { key: "general-work-allotment", label: "General (Non-Professional) Work Allotment", group: "Operations" },
   { key: "daily-time-sheet", label: "Daily Time Sheet", group: "Time & Attendance" },
@@ -32,6 +31,34 @@ export const TRANSACTION_MODULES = [
   { key: "holiday-list", label: "Holiday List", group: "Leave & Holidays" },
   { key: "leave-application", label: "Leave Application", group: "Leave & Holidays" },
   { key: "leave-approval", label: "Leave Approval", group: "Leave & Holidays" }
+];
+
+
+export const REPORT_MODULES = [
+  { key: "assignment-register", label: "Assignment Register", group: "Assignments & Documents", permission: "assignment-registration" },
+  { key: "document-inward-register", label: "Document Inward Register", group: "Assignments & Documents", permission: "customer-documents-inward" },
+  { key: "assignmentwise-document-list", label: "Assignmentwise Document List", group: "Assignments & Documents", permission: "customer-documents-inward" },
+  { key: "pending-approval-list", label: "Pending Approval List", group: "Assignments & Documents", permission: "assignment-approval" },
+  { key: "assignmentwise-allotment-list", label: "Assignmentwise Allotment List", group: "Assignments & Documents", permission: "assignment-allotment" },
+  { key: "pending-assignments-all", label: "Pending Assignments - All", group: "Assignments & Documents", permission: "assignment-registration" },
+  { key: "overdue-assignments", label: "Overdue Assignments", group: "Assignments & Documents", permission: "assignment-registration" },
+  { key: "assignment-completed-not-closed", label: "Assignment Completed but Not Closed", group: "Assignments & Documents", permission: "assignment-registration" },
+  { key: "closed-assignments", label: "List of Closed Assignment", group: "Assignments & Documents", permission: "assignment-registration" },
+  { key: "pending-assignments-executive", label: "Pending Assignments - Executive", group: "Assignments & Documents", permission: "assignment-registration" },
+  { key: "unscheduled-assignments", label: "Un Schedule Assignments", group: "Assignments & Documents", permission: "assignment-registration" },
+  { key: "assignment-work-history", label: "Assignment Work History", group: "Assignments & Documents", permission: "assignment-registration" },
+  { key: "daily-timesheet-datewise", label: "Daily Time Sheet Register - Datewise", group: "Time & Attendance", permission: "daily-time-sheet" },
+  { key: "daily-timesheet-employeewise", label: "Daily Time Sheet Register - Employeewise", group: "Time & Attendance", permission: "daily-time-sheet" },
+  { key: "leave-register-employeewise", label: "Leave Register - Employeewise", group: "Time & Attendance", permission: "leave-application" },
+  { key: "overtime-register-employeewise", label: "Overtime Register - Employeewise", group: "Time & Attendance", permission: "daily-overtime-approval" },
+  { key: "net-time-spent-summary", label: "Net Time Spent - Summary", group: "Time & Attendance", permission: "daily-time-sheet" },
+  { key: "attendance-summary-employeewise", label: "Attendance Summary - Employeewise", group: "Time & Attendance", permission: "daily-time-sheet" },
+  { key: "sales-register-clientwise", label: "Sales Register - Clientwise", group: "Sales", permission: "billing" },
+  { key: "sales-register-subassignmentwise", label: "Sales Register - Sub-Assignmentwise", group: "Sales", permission: "billing" },
+  { key: "petty-cash-register", label: "Petty Cash Register", group: "Finance", permission: "expense-voucher" },
+  { key: "petty-cash-register-employeewise", label: "Petty Cash Register - Employeewise", group: "Finance", permission: "expense-voucher" },
+  { key: "expense-summary-report", label: "Expense Summary Report", group: "Finance", permission: "expense-voucher" },
+  { key: "expense-register", label: "Expense Register", group: "Finance", permission: "expense-voucher" }
 ];
 
 export const ACTIONS = ["read", "create", "update", "delete"];
@@ -49,3 +76,5 @@ export function visibleModules(user) {
 export function visibleTransactions(user) {
   return TRANSACTION_MODULES.filter((module) => can(user, module.key, "read"));
 }
+
+export function visibleReports(user) { return REPORT_MODULES.filter(report => can(user, report.permission, "read")); }

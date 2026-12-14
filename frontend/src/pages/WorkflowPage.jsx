@@ -17,12 +17,12 @@ function downloadCsv(name, rows) {
 function Status({value}) { const status=(value||"PENDING").toLowerCase();return <span className={`workflow-status ${status}`}>{value||"PENDING"}</span>; }
 export default function WorkflowPage(){
  const {moduleKey}=useParams();const {user}=useAuth();
- const [rows,setRows]=useState([]),[employees,setEmployees]=useState([]),[myEmployee,setMyEmployee]=useState(null),[departments,setDepartments]=useState([]),[designations,setDesignations]=useState([]);
+ const [rows,setRows]=useState([]),[employees,setEmployees]=useState([]),[myEmployee,setMyEmployee]=useState(null),[departments,setDepartments]=useState([]),[designations,setDesignations]=useState([]),[partners,setPartners]=useState([]),[partnerSelections,setPartnerSelections]=useState({}),[allotmentRemarks,setAllotmentRemarks]=useState({}),[assigning,setAssigning]=useState({});
  const [loading,setLoading]=useState(true),[error,setError]=useState(""),[search,setSearch]=useState("");
  const [date,setDate]=useState(today()),[employeeFilter,setEmployeeFilter]=useState(""),[departmentFilter,setDepartmentFilter]=useState("");
  const [modal,setModal]=useState(false),[saving,setSaving]=useState(false);
  const [form,setForm]=useState({});
- const [remarks,setRemarks]=useState({});
+ const [remarks,setRemarks]=useState({});const [selectedAssignment,setSelectedAssignment]=useState(null);
  const isAdmin=user?.role==="ADMIN",isPartner=user?.role==="PARTNER";
  const planning=moduleKey==="daily-time-sheet",leaveApply=moduleKey==="leave-application",leaveApproval=moduleKey==="leave-approval",assignmentApproval=moduleKey==="assignment-approval",allotment=moduleKey==="assignment-allotment",overtime=moduleKey==="daily-overtime-approval";
  const titles={"daily-time-sheet":"Daily Planning Sheet","leave-application":"Leave Application","leave-approval":"Leave Approval","assignment-approval":"Assignment Approval","assignment-allotment":"Assignment Allotment","daily-overtime-approval":"Overtime Requests & Approval"};
@@ -78,6 +78,9 @@ export default function WorkflowPage(){
    }
   };
   loadProfile();
+  if(isAdmin||isPartner){
+   api.get("/auth/users").then(({data})=>{if(active)setPartners((data.data||[]).filter(x=>x.role==="PARTNER"&&x.isActive!==false));}).catch(()=>{if(active)setPartners([]);});
+  }
   return()=>{active=false;};
  },[user?.id,user?.role]);
  const open=()=>{
@@ -102,10 +105,20 @@ export default function WorkflowPage(){
    await api.post(url,{decision,remarks:remarks[id]||""});await load();
   }catch(e){setError(e.response?.data?.message||"Review failed.");}
  };
+ const allotAssignment=async(id)=>{
+  const partnerId=partnerSelections[id];
+  if(!partnerId){setError("Select a partner before assigning the assignment.");return;}
+  setAssigning(v=>({...v,[id]:true}));setError("");
+  try{await api.post(`/workflows/assignments/${id}/allot`,{partnerId,remarks:allotmentRemarks[id]||""});await load();}
+  catch(e){setError(e.response?.data?.message||"Unable to assign partner.");}
+  finally{setAssigning(v=>({...v,[id]:false}));}
+ };
  const filtered=useMemo(()=>rows.filter(r=>JSON.stringify(r).toLowerCase().includes(search.toLowerCase())),[rows,search]);
  const exportRows=()=>{
   if(planning)downloadCsv(`daily-planning-${date}.csv`,[["Employee","Employee Code","Date","Start","End","Task","Department"],...filtered.map(r=>[r.employee?.name,r.employee?.employeeCode,dateOnly(r.workDate),r.startTime,r.endTime,r.task,r.department?.name])]);
   else if(leaveApply||leaveApproval)downloadCsv("leave-applications.csv",[["Application No","Date","Employee","Designation","Type","From","To","Contact","Reason","Partner","Admin"],...filtered.map(r=>[r.applicationNo,dateOnly(r.applicationDate),r.employee?.name,r.designation?.name,r.leaveType,dateOnly(r.leaveFrom),dateOnly(r.leaveTo),r.contactNo,r.reason,r.partnerStatus,r.adminStatus])]);
+  else if(assignmentApproval||allotment)downloadCsv(`${allotment?"assignment-allotment":"assignment-approval"}.csv`,[["Assignment No","Client","Activity","Date","Status","Partner"],...filtered.map(r=>[r.referenceNo,r.client?.name,r.assignmentType||r.title,dateOnly(r.transactionDate||r.approvedAt),r.approvalStatus,r.assignedPartner?.name])]);
+  else if(assignmentApproval||allotment)downloadCsv(`${allotment?"assignment-allotment":"assignment-approval"}.csv`,[["Assignment No","Client","Activity","Date","Status","Partner"],...filtered.map(r=>[r.referenceNo,r.client?.name,r.assignmentType||r.title,dateOnly(r.transactionDate||r.approvedAt),r.approvalStatus,r.assignedPartner?.name])]);
   else downloadCsv("overtime-requests.csv",[["Employee","Date","From","To","Reason","Status","Remarks"],...filtered.map(r=>[r.employee?.name,dateOnly(r.workDate),r.fromTime,r.toTime,r.reason,r.status,r.remarks])]);
  };
  const canApply=planning?true:leaveApply?true:overtime?true:false;
@@ -124,7 +137,7 @@ export default function WorkflowPage(){
 
  return <div className="page-enter workflow-page">
   <div className="page-heading workflow-heading">
-   <div><div className="eyebrow dark"><span/> TRANSACTIONS / {planning?"TIME & ATTENDANCE":leaveApply||leaveApproval?"LEAVE & HOLIDAYS":"WORKFLOW"}</div><h1>{title}</h1><p>{description}</p></div>
+   <div><div className="eyebrow dark"><span/> TRANSACTIONS / {planning?"TIME & ATTENDANCE":leaveApply||leaveApproval?"LEAVE & HOLIDAYS":assignmentApproval||allotment?"WORKFLOW":"WORKFLOW"}</div><h1>{title}</h1><p>{description}</p></div>
    {canApply&&<button className="primary-button" onClick={open}><Plus size={17}/>{planning?"Add daily plan":leaveApply?"Apply for leave":overtime?"Apply for overtime":"New request"}</button>}
   </div>
 
@@ -132,6 +145,7 @@ export default function WorkflowPage(){
    <div className="search-box"><Search size={16}/><input placeholder="Search by employee, task or details…" value={search} onChange={e=>setSearch(e.target.value)}/></div>
    <div className="workflow-filters">
     {planning&&<><input aria-label="Planning date" type="date" value={date} onChange={e=>setDate(e.target.value)}/>{isAdmin&&<select value={employeeFilter} onChange={e=>setEmployeeFilter(e.target.value)}><option value="">All employees</option>{employees.map(x=><option key={x._id} value={x._id}>{x.name}</option>)}</select>}<select value={departmentFilter} onChange={e=>setDepartmentFilter(e.target.value)}><option value="">All departments</option>{departments.map(x=><option key={x._id} value={x._id}>{x.name}</option>)}</select></>}
+    {(assignmentApproval||allotment)&&<span className="workflow-record-count">{assignmentApproval?`Awaiting Review: ${filtered.length}`:`Showing ${filtered.length} records`}</span>}
     <button className="secondary-button" onClick={exportRows}><Download size={15}/> Export for Excel</button><button className="icon-button" onClick={load} aria-label="Refresh"><RefreshCw size={16}/></button>
    </div>
   </div>
@@ -145,7 +159,7 @@ export default function WorkflowPage(){
    <div className="workflow-summary"><div className="workflow-summary-icon"><Clock3 size={18}/></div><div><span>Total requests</span><strong>{filtered.length}</strong><small>All overtime submissions</small></div></div>
    <div className="workflow-summary"><div className="workflow-summary-icon amber"><CalendarDays size={18}/></div><div><span>Awaiting approval</span><strong>{pendingOvertime}</strong><small>Requires Admin review</small></div></div>
   </div>}
-  {(leaveApproval||assignmentApproval)&&<div className="workflow-summary-grid"><div className="workflow-summary"><div className="workflow-summary-icon amber"><CalendarDays size={18}/></div><div><span>Awaiting review</span><strong>{leaveApproval?pendingLeave:filtered.length}</strong><small>{leaveApproval?"Leave applications pending approval":"Assignments awaiting approval"}</small></div></div></div>}
+  {leaveApproval&&<div className="workflow-summary-grid"><div className="workflow-summary"><div className="workflow-summary-icon amber"><CalendarDays size={18}/></div><div><span>Awaiting review</span><strong>{leaveApproval?pendingLeave:filtered.length}</strong><small>{leaveApproval?"Leave applications pending approval":"Assignments awaiting approval"}</small></div></div></div>}
 
   {loading?<div className="workflow-loading">Loading records…</div>:planning?
    <div className="planning-board">
@@ -195,11 +209,22 @@ export default function WorkflowPage(){
     </article>)}
     {!filtered.length&&<div className="workflow-empty"><Clock3 size={26}/><strong>No overtime requests</strong><span>New overtime requests will appear here for approval.</span></div>}
    </div>
-  :<div className="workflow-card-grid">
-    {filtered.map(r=><article className="request-card" key={r._id}><div className="request-card-top"><strong>{r.referenceNo||"ASSIGNMENT"}</strong><Status value={r.approvalStatus}/></div><h3>{r.title}</h3><p>{r.description||r.remarks||"No additional details"}</p><div className="request-meta"><span>{r.client?.name||"No client"}</span><span>{dateOnly(r.transactionDate)}</span></div>{assignmentApproval&&<div className="request-actions"><input placeholder="Review remarks" value={remarks[r._id]||""} onChange={e=>setRemarks({...remarks,[r._id]:e.target.value})}/><button className="approve-button" onClick={()=>review(r._id,"APPROVED","assignment")}><Check size={14}/>Approve</button><button className="reject-button" onClick={()=>review(r._id,"REJECTED","assignment")}><X size={14}/>Reject</button></div>}</article>)}
-    {!filtered.length&&<div className="workflow-empty"><BriefcaseBusiness size={26}/><strong>No records found</strong><span>Records will appear here when submitted.</span></div>}
-  </div>}
+  :assignmentApproval?<div className="workflow-data-table-wrap">
+    <table className="workflow-data-table assignment-approval-table"><thead><tr><th>Assignment No.</th><th>Client</th><th>Activity / Sub-Activity</th><th>Submitted Date</th><th>Status</th><th>Review Remarks</th><th>Actions</th></tr></thead>
+    <tbody>{filtered.map(r=><tr key={r._id}><td><strong>{r.referenceNo||"—"}</strong></td><td><span className="workflow-client-cell"><BriefcaseBusiness size={17}/>{r.client?.name||"—"}</span></td><td>{r.assignmentType||r.title||"—"}<small>{r.subActivityId?.name||r.subAssignment||""}</small></td><td>{dateOnly(r.transactionDate||r.createdAt)}</td><td><Status value={r.approvalStatus}/></td><td><input className="workflow-inline-input" placeholder="Review remarks…" value={remarks[r._id]||""} onChange={e=>setRemarks(v=>({...v,[r._id]:e.target.value}))}/></td><td><div className="workflow-row-actions"><button className="approve-button" onClick={()=>review(r._id,"APPROVED","assignment")}><Check size={14}/>Approve</button><button className="reject-button" onClick={()=>review(r._id,"REJECTED","assignment")}><X size={14}/>Reject</button><button className="table-action-button" onClick={()=>setSelectedAssignment(r)}>View details</button></div></td></tr>)}
+    {!filtered.length&&<tr><td colSpan="7" className="workflow-table-empty">No assignments awaiting review.</td></tr>}</tbody></table>
+    <div className="workflow-table-footer"><span>Showing {filtered.length} record{filtered.length===1?"":"s"}</span><span>Pending review: {filtered.length}</span></div>
+   </div>
+  :allotment?<div className="workflow-data-table-wrap">
+    <table className="workflow-data-table assignment-allotment-table"><thead><tr><th>Assignment No.</th><th>Client</th><th>Activity / Sub-Activity</th><th>Date</th><th>Status</th><th>Assign Partner <em>*</em></th><th>Review Remarks</th><th>Actions</th></tr></thead>
+    <tbody>{filtered.map(r=><tr key={r._id}><td><strong>{r.referenceNo||"—"}</strong></td><td><span className="workflow-client-cell"><BriefcaseBusiness size={17}/>{r.client?.name||"—"}</span></td><td>{r.assignmentType||r.title||"—"}<small>{r.subActivityId?.name||r.subAssignment||""}</small></td><td>{dateOnly(r.transactionDate||r.approvedAt)}</td><td><Status value="APPROVED"/></td><td><select className="workflow-inline-select" value={partnerSelections[r._id]||""} onChange={e=>setPartnerSelections(v=>({...v,[r._id]:e.target.value}))}><option value="">Select partner…</option>{partners.map(p=><option key={p._id||p.id} value={p._id||p.id}>{p.name}</option>)}</select></td><td><input className="workflow-inline-input" placeholder="Review remarks…" value={allotmentRemarks[r._id]||""} onChange={e=>setAllotmentRemarks(v=>({...v,[r._id]:e.target.value}))}/></td><td><button className="workflow-assign-button" disabled={assigning[r._id]} onClick={()=>allotAssignment(r._id)}>{assigning[r._id]?"Assigning…":"Assign"}</button></td></tr>)}
+    {!filtered.length&&<tr><td colSpan="8" className="workflow-table-empty">No approved assignments are waiting for partner allotment.</td></tr>}</tbody></table>
+    <div className="workflow-table-footer"><span>Showing {filtered.length} record{filtered.length===1?"":"s"}</span><span>Unassigned: {filtered.length}</span></div>
+   </div>
+  :<div className="workflow-card-grid">{filtered.map(r=><article className="request-card" key={r._id}><div className="request-card-top"><strong>{r.referenceNo||"ASSIGNMENT"}</strong><Status value={r.approvalStatus}/></div><h3>{r.title||r.assignmentType||"Assignment"}</h3><p>{r.description||r.remarks||r.subAssignment||"Assignment details"}</p></article>)}</div>}
 
+  {assignmentApproval&&selectedAssignment&&createPortal(<div className="modal-backdrop permission-backdrop assignment-review-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setSelectedAssignment(null);}}><div className="form-modal transaction-modal assignment-review-modal"><div className="modal-header"><div><div className="form-kicker">ASSIGNMENT APPROVAL</div><h2>Assignment Review: {selectedAssignment.referenceNo}</h2><p>Review the complete registration details before approving or rejecting this assignment.</p></div><button className="icon-button" onClick={()=>setSelectedAssignment(null)}><X size={18}/></button></div><div className="assignment-review-content"><div className="assignment-review-number"><div><span>Sequence No.</span><strong>{(selectedAssignment.assignmentNumber ?? (String(selectedAssignment.referenceNo || "").split("/").pop()?.replace(/^0+/, "") || "—"))}</strong></div><b>{selectedAssignment.referenceNo}</b></div><div className="assignment-review-grid">
+ {[[ "Client",selectedAssignment.client?.name ],["Contact Person",selectedAssignment.personName],["Activity",selectedAssignment.activityId?.name||selectedAssignment.assignmentType],["Activity Category",selectedAssignment.activityId?.category],["Sub-activity",selectedAssignment.subActivityId?.name||selectedAssignment.subAssignment],["Sub-activity Category",selectedAssignment.subActivityId?.category],["Assignment Class",selectedAssignment.assignmentClass?.name],["Financial Year",selectedAssignment.financialYear],["Assessment Year",selectedAssignment.assessmentYear],["Responsible Partner",selectedAssignment.responsiblePartner?.name],["Responsible Manager",selectedAssignment.responsibleManager?.name],["Charge Type",selectedAssignment.chargeable===false?"Non-chargeable":"Chargeable"],["Charge Mode",selectedAssignment.chargeMode==="HOURLY"?"Hourly":"Fixed"],["Amount",`₹${Number(selectedAssignment.amount||0).toLocaleString("en-IN")} ${selectedAssignment.chargeMode==="HOURLY"?"per hour":"fixed"}`],["Scheduled Date",dateOnly(selectedAssignment.scheduledDate)],["Estimated Hours",`${selectedAssignment.estimatedHours||0} hrs`],["Date of Sign",dateOnly(selectedAssignment.dateOfSign)],["Date of Upload",dateOnly(selectedAssignment.dateOfUpload)],["UDIN / ACK No.",selectedAssignment.udinAckNo],["Registered By",selectedAssignment.createdBy?.name]].map(([label,value])=><div className="assignment-review-field" key={label}><span>{label}</span><strong>{value||"—"}</strong></div>)}</div>{selectedAssignment.remarks&&<div className="assignment-review-narration"><span>Registration Remarks</span><p>{selectedAssignment.remarks}</p></div>}<label className="assignment-review-remarks">Approval remarks (optional)<input value={remarks[selectedAssignment._id]||""} onChange={e=>setRemarks({...remarks,[selectedAssignment._id]:e.target.value})} placeholder="Enter verification remarks…"/></label></div><div className="modal-footer"><button className="secondary-button" onClick={()=>setSelectedAssignment(null)}>Close</button><button className="reject-button" onClick={async()=>{await review(selectedAssignment._id,"REJECTED","assignment");setSelectedAssignment(null);}}><X size={14}/> Reject</button><button className="approve-button" onClick={async()=>{await review(selectedAssignment._id,"APPROVED","assignment");setSelectedAssignment(null);}}><Check size={14}/> Approve assignment</button></div></div></div>,document.body)}
   {modal&&createPortal(<div className="modal-backdrop permission-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setModal(false);}}><div className="form-modal transaction-modal workflow-modal">
    <div className="modal-header"><div><div className="form-kicker">NEW REQUEST</div><h2>{planning?"Daily Planning Sheet":leaveApply?"Leave Application":"Overtime Application"}</h2><p>Enter the required details below.</p></div><button className="icon-button" onClick={()=>setModal(false)}><X size={18}/></button></div>
    <form noValidate onSubmitCapture={validateRequiredFields} onInput={clearFieldValidation} onChange={clearFieldValidation} onSubmit={submit}><div className="form-grid">

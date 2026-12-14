@@ -21,6 +21,7 @@ const ClientSchema = new Schema({
   status: statusField,
   address: { type: String, trim: true, default: "" },
   state: { type: Schema.Types.ObjectId, ref: "State", default: null },
+  registrationCertificateNo: { type: String, trim: true, uppercase: true, default: "" },
   contactNo: { type: String, trim: true, default: "" },
   email: { type: String, trim: true, lowercase: true, default: "" },
   gstNo: { type: String, trim: true, uppercase: true, default: "", index: true },

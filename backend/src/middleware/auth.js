@@ -29,8 +29,10 @@ function requireAdmin(req, res, next) {
 function requirePermission(moduleKey, action) {
   return (req, res, next) => {
     if (req.user?.role === "ADMIN") return next();
-    // Every active Partner participates in the shared leave approval workflow.
-    if (req.user?.role === "PARTNER" && moduleKey === "leave-approval" && ["read", "update"].includes(action)) return next();
+    // Professional Team (Partner role) handles overtime requests and shared leave approvals.
+    if (req.user?.role === "PARTNER" &&
+        ((moduleKey === "leave-approval" && ["read", "update"].includes(action)) ||
+         (moduleKey === "daily-overtime-approval" && ["read", "update"].includes(action)))) return next();
     const permission = req.user?.permissions?.find((item) => item.module === moduleKey);
     if (!permission || !permission.actions.includes(action)) {
       return res.status(403).json({

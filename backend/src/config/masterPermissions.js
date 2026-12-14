@@ -20,7 +20,6 @@ const TRANSACTION_MODULES = [
   { key: "assignment-registration", label: "Assignment Registration", group: "Assignments" },
   { key: "assignment-approval", label: "Assignment Approval", group: "Assignments" },
   { key: "assignment-allotment", label: "Assignment Allotment", group: "Assignments" },
-  { key: "assignment-completion-reschedule", label: "Assignment Closing / Opening", group: "Assignments" },
   { key: "customer-documents-inward", label: "Customer's Documents Inward", group: "Operations" },
   { key: "general-work-allotment", label: "General (Non-Professional) Work Allotment", group: "Operations" },
   { key: "daily-time-sheet", label: "Daily Time Sheet", group: "Time & Attendance" },

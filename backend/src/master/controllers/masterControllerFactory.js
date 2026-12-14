@@ -1,4 +1,6 @@
 const asyncHandler = require("../../utils/asyncHandler");
+const User = require("../../models/User");
+const { permanentlyDeleteEmployee, permanentlyDeleteClient } = require("../../utils/permanentDelete");
 
 const populateMap = {
   Client: ["clientType", "state"],
@@ -69,14 +71,20 @@ function createMasterController(Model, modelName) {
     }),
 
     archive: asyncHandler(async (req, res) => {
-      if (!Model.schema.path("status")) {
-        return res.status(400).json({ success: false, message: "This master has no status field" });
+      if (modelName === "Employee") {
+        const result = await permanentlyDeleteEmployee(req.params.id);
+        if (!result.employeeDeleted) return res.status(404).json({ success: false, message: "Employee not found" });
+        return res.json({ success: true, message: "Employee, linked login and associated MIS records permanently deleted.", data: result });
       }
-      const data = await Model.findByIdAndUpdate(
-        req.params.id, { $set: { status: "INACTIVE" } }, { new: true, runValidators: true }
-      );
+      if (modelName === "Client") {
+        const result = await permanentlyDeleteClient(req.params.id);
+        if (!result) return res.status(404).json({ success: false, message: "Client not found" });
+        return res.json({ success: true, message: "Client and associated assignments, bills, vouchers and time-sheet records permanently deleted.", data: result });
+      }
+      if (!Model.schema.path("status")) return res.status(400).json({ success: false, message: "This master has no status field" });
+      const data = await Model.findByIdAndUpdate(req.params.id, { $set: { status: "INACTIVE" } }, { new: true, runValidators: true });
       if (!data) return res.status(404).json({ success: false, message: `${modelName} not found` });
-      res.json({ success: true, message: `${modelName} archived`, data });
+      res.json({ success: true, message: `${modelName} deactivated`, data });
     })
   };
 }

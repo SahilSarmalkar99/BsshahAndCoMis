@@ -31,6 +31,9 @@ for (const [path, routeFile] of routeMap) {
       : ["PATCH", "PUT"].includes(req.method) ? "update"
       : req.method === "DELETE" ? "delete" : null;
     if (!action) return res.status(405).json({ success: false, message: "Method not allowed" });
+    if (["clients", "employees"].includes(path) && action === "delete" && req.user?.role !== "ADMIN") {
+      return res.status(403).json({ success: false, message: "Only the System Admin can remove clients or employees." });
+    }
     if (path === "employees" && action !== "read" && req.user?.role !== "ADMIN") {
       return res.status(403).json({ success: false, message: "Only administrators can manage employee master details." });
     }

@@ -6,6 +6,7 @@ import Dashboard from "./pages/Dashboard";
 import Employees from "./pages/Employees";
 import MasterPage from "./pages/MasterPage";
 import TransactionRoute from "./pages/TransactionRoute";
+import ReportsPage from "./pages/ReportsPage";
 import { useAuth } from "./context/AuthContext";
 
 function HomeRedirect() {
@@ -22,6 +23,7 @@ export default function App() {
         <Route path="employees" element={<Employees/>}/>
         <Route path="master/:moduleKey" element={<MasterPage/>}/>
         <Route path="transactions/:moduleKey" element={<TransactionRoute/>}/>
+        <Route path="reports/:reportKey" element={<ReportsPage/>}/>
       </Route>
     </Route>
     <Route path="*" element={<Navigate to="/" replace/>}/>

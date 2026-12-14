@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import React from "react";
 import { createPortal } from "react-dom";
 import { useParams } from "react-router-dom";
 import { Plus, Trash2, Search, RefreshCw, FileText, CheckCircle2, XCircle, CalendarDays, IndianRupee, Users } from "lucide-react";
@@ -17,7 +18,7 @@ export default function ExpenseVoucherPage(){
  const {moduleKey}=useParams(); const {user}=useAuth();
  const approval=moduleKey==="expense-voucher-approval";
  const [records,setRecords]=useState([]),[employees,setEmployees]=useState([]),[suppliers,setSuppliers]=useState([]),[heads,setHeads]=useState([]),[clients,setClients]=useState([]),[assignments,setAssignments]=useState([]);
- const [form,setForm]=useState(blank()),[modal,setModal]=useState(false),[editing,setEditing]=useState(null),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[search,setSearch]=useState(""),[error,setError]=useState(""),[remarks,setRemarks]=useState({});
+ const [form,setForm]=useState(blank()),[expanded,setExpanded]=useState({}),[modal,setModal]=useState(false),[editing,setEditing]=useState(null),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[search,setSearch]=useState(""),[error,setError]=useState(""),[remarks,setRemarks]=useState({});
  const canRead=(key)=>user?.role==="ADMIN"||user?.permissions?.some(p=>p.module===key&&p.actions?.includes("read"));
  const canCreate=user?.role==="ADMIN"||user?.permissions?.some(p=>p.module==="expense-voucher"&&p.actions?.includes("create"));
  const canUpdate=user?.role==="ADMIN"||user?.permissions?.some(p=>p.module==="expense-voucher"&&p.actions?.includes("update"));
@@ -35,19 +36,54 @@ export default function ExpenseVoucherPage(){
  const updateLine=(i,k,v)=>setForm(f=>({...f,voucherLines:f.voucherLines.map((l,n)=>n===i?{...l,[k]:v}:l)}));
  const openNew=()=>{setEditing(null);setForm(blank());setError("");setModal(true);};
  const openEdit=r=>{setEditing(r);setForm({transactionDate:r.transactionDate?new Date(r.transactionDate).toISOString().slice(0,10):today(),payToType:r.payToType||"EMPLOYEE",employee:r.employee?._id||"",thirdParty:r.thirdParty?._id||"",assignment:r.assignment?._id||r.assignment||"",voucherLines:(r.voucherLines||[]).map(l=>({accountHead:l.accountHead?._id||l.accountHead||"",amount:String(l.amount??""),customer:l.customer?._id||l.customer||"",narration:l.narration||""})),paymentMode:r.paymentMode||"CASH",chequeNo:r.chequeNo||"",remarks:r.remarks||""});setError("");setModal(true);};
- const save=async e=>{e.preventDefault();setSaving(true);setError("");try{const payload={...form,title:"Expense Voucher",totalAmount:total,amount:total,assignment:form.assignment||null,voucherLines:form.voucherLines.map(l=>({...l,amount:Number(l.amount||0),accountHead:l.accountHead||null,customer:l.customer||null}))};if(editing)await api.patch(`/transactions/expense-voucher/${editing._id}`,payload);else await api.post("/transactions/expense-voucher",payload);setModal(false);await load();}catch(e){setError(e.response?.data?.message||"Unable to save voucher.");}finally{setSaving(false);}};
+ const save=async e=>{e.preventDefault();setSaving(true);setError("");try{const payload={...form,title:"Expense Voucher",totalAmount:total,amount:total,assignment:form.assignment||null,employee:form.payToType==="EMPLOYEE"?(form.employee||null):null,thirdParty:form.payToType==="THIRD_PARTY"?(form.thirdParty||null):null,voucherLines:form.voucherLines.map(l=>({...l,amount:Number(l.amount||0),accountHead:l.accountHead||null,customer:l.customer||null}))};if(editing)await api.patch(`/transactions/expense-voucher/${editing._id}`,payload);else await api.post("/transactions/expense-voucher",payload);setModal(false);await load();}catch(e){setError(e.response?.data?.message||"Unable to save voucher.");}finally{setSaving(false);}};
  const review=async(r,decision)=>{try{await api.patch(`/transactions/expense-voucher-approval/${r._id}/review-expense-voucher`,{decision,remarks:remarks[r._id]||""});await load();}catch(e){setError(e.response?.data?.message||"Unable to review voucher.");}};
  const filtered=records.filter(r=>JSON.stringify(r).toLowerCase().includes(search.toLowerCase()));
  return <div className="page-enter expense-voucher-page">
   <div className="page-heading"><div><div className="eyebrow dark"><span/> TRANSACTIONS / FINANCE</div><h1>{approval?"Expense Voucher Approval":"Expense Voucher"}</h1><p>{approval?"Review submitted expense vouchers, verify supporting line details and approve or reject payments.":"Create and maintain employee and third-party expense vouchers with account-wise line items."}</p></div>{!approval&&canCreate&&<button className="primary-button" onClick={openNew}><Plus size={17}/> New voucher</button>}</div>
   <div className="workflow-toolbar"><div className="search-box"><Search size={16}/><input placeholder="Search voucher number, employee, account head…" value={search} onChange={e=>setSearch(e.target.value)}/></div><div className="workflow-filters"><span className="count-label">{filtered.length} RECORDS</span><button className="secondary-button" onClick={load}><RefreshCw size={15}/> Refresh</button></div></div>
   {error&&!modal&&<div className="error-message">{error}</div>}
-  <div className="expense-summary"><div><span>{approval?"Pending vouchers":"Total vouchers"}</span><strong>{filtered.length}</strong></div><div><span>{approval?"Pending amount":"Total recorded amount"}</span><strong>₹{money(filtered.reduce((s,r)=>s+Number(r.totalAmount??r.amount??0),0))}</strong></div><div><span>Payment mode</span><strong>{filtered.filter(r=>r.paymentMode==="CHEQUE").length} Cheque · {filtered.filter(r=>r.paymentMode!=="CHEQUE").length} Cash</strong></div></div>
-  {loading?<div className="workflow-empty">Loading expense vouchers…</div>:!filtered.length?<div className="workflow-empty"><FileText size={28}/><strong>No {approval?"pending ":""}expense vouchers found</strong><span>{approval?"New vouchers awaiting approval will appear here.":"Create your first expense voucher to get started."}</span></div>:<div className="expense-voucher-list">{filtered.map(r=><article className="expense-voucher-card" key={r._id}>
-   <header><div><span className="timesheet-kicker">EXPENSE VOUCHER · {r.referenceNo||"UNNUMBERED"}</span><h3>{r.payToType==="THIRD_PARTY"?(r.thirdParty?.name||"Third party"):(r.employee?.name||"Employee")}</h3><p><CalendarDays size={14}/>{dateLabel(r.transactionDate)} <span>·</span> {r.paymentMode||"CASH"}{r.chequeNo?` · Cheque ${r.chequeNo}`:""}{r.assignment?.referenceNo?` · ${r.assignment.referenceNo}`:""}</p></div><div className="expense-card-total"><span>Total amount</span><strong>₹{money(r.totalAmount??r.amount)}</strong><Tag value={r.status}/></div></header>
-   <div className="expense-lines-table"><table><thead><tr><th>Account Head</th><th>Amount</th><th>Customer</th><th>Narration</th></tr></thead><tbody>{(r.voucherLines||[]).map((l,i)=><tr key={l._id||i}><td>{l.accountHead?.name||"—"}</td><td>₹{money(l.amount)}</td><td>{l.customer?.name||"—"}</td><td>{l.narration||"—"}</td></tr>)}</tbody></table></div>
-   <footer>{r.remarks&&<p>{r.remarks}</p>}{approval&&canApprove?<div className="expense-review"><textarea rows="2" placeholder="Approval remarks (optional)" value={remarks[r._id]||""} onChange={e=>setRemarks(v=>({...v,[r._id]:e.target.value}))}/><div><button className="primary-button" onClick={()=>review(r,"APPROVED")}><CheckCircle2 size={16}/> Approve</button><button className="danger-button" onClick={()=>review(r,"REJECTED")}><XCircle size={16}/> Reject</button></div></div>:!approval&&canUpdate&&<button className="secondary-button" onClick={()=>openEdit(r)}>Edit voucher</button>}{r.voucherApprovedBy?.name&&<small>Reviewed by {r.voucherApprovedBy.name} · {r.approvalRemarks||"No remarks"}</small>}</footer>
-  </article>)}</div>}
+  <div className="expense-summary">
+   <div><span>{approval?"Pending vouchers":"Total vouchers"}</span><strong>{filtered.length}</strong></div>
+   <div><span>{approval?"Pending amount":"Total recorded amount"}</span><strong>₹{money(filtered.reduce((sum,r)=>sum+Number(r.totalAmount??r.amount??0),0))}</strong></div>
+   <div><span>Payment mode</span><strong>{filtered.filter(r=>r.paymentMode==="CHEQUE").length} Cheque · {filtered.filter(r=>r.paymentMode!=="CHEQUE").length} Cash</strong></div>
+  </div>
+  {loading?<div className="workflow-empty">Loading expense vouchers…</div>:!filtered.length?
+   <div className="workflow-empty"><FileText size={28}/><strong>No {approval?"pending ":""}expense vouchers found</strong><span>{approval?"New vouchers awaiting approval will appear here.":"Create your first expense voucher to get started."}</span></div>:
+   <div className="expense-voucher-table-wrap">
+    <table className="expense-voucher-table">
+     <thead><tr><th>Voucher No.</th><th>Employee / Payee</th><th>Date</th><th>Mode</th><th>Assignment</th><th>Account Head</th><th>Customer</th><th>Amount</th><th>Status</th>{approval&&<th>Review Remarks</th>}<th>Actions</th></tr></thead>
+     <tbody>
+      {filtered.map(r=><React.Fragment key={r._id}>
+       <tr>
+        <td><strong>{r.referenceNo||"—"}</strong></td>
+        <td><span className="expense-employee-cell"><i>{(r.payToType==="THIRD_PARTY"?(r.thirdParty?.name||"T"):(r.employee?.name||"E")).slice(0,1).toUpperCase()}</i>{r.payToType==="THIRD_PARTY"?(r.thirdParty?.name||"Third party"):(r.employee?.name||"Employee")}</span></td>
+        <td>{dateLabel(r.transactionDate)}</td>
+        <td>{r.paymentMode||"CASH"}</td>
+        <td>{r.assignment?.referenceNo||"—"}</td>
+        <td>{(r.voucherLines||[]).map(l=>l.accountHead?.name||"—").join(", ")||"—"}</td>
+        <td>{[...new Set((r.voucherLines||[]).map(l=>l.customer?.name).filter(Boolean))].join(", ")||"—"}</td>
+        <td className="expense-amount-cell">₹{money(r.totalAmount??r.amount)}</td>
+        <td><Tag value={r.status}/></td>
+        {approval&&<td><input className="expense-review-inline" placeholder="Review remarks…" value={remarks[r._id]||""} onChange={ev=>setRemarks(v=>({...v,[r._id]:ev.target.value}))}/></td>}
+        <td><div className="expense-table-actions">
+         {approval&&canApprove?<><button className="approve-button" onClick={()=>review(r,"APPROVED")}><CheckCircle2 size={14}/>Approve</button><button className="reject-button" onClick={()=>review(r,"REJECTED")}><XCircle size={14}/>Reject</button></>:!approval&&canUpdate?<button className="expense-icon-action" title="Edit voucher" onClick={()=>openEdit(r)}>✎</button>:null}
+         <button className="expense-icon-action" title="View line details" onClick={()=>setExpanded(v=>({...v,[r._id]:!v[r._id]}))}>◉</button>
+        </div></td>
+       </tr>
+       {expanded[r._id]&&<tr className="expense-expanded-row"><td colSpan={approval?11:10}>
+        <div className="expense-expanded-content"><strong>Voucher line details · {r.referenceNo}</strong>
+         <div className="expense-lines-table"><table><thead><tr><th>Account Head</th><th>Amount</th><th>Customer</th><th>Narration</th></tr></thead><tbody>
+          {(r.voucherLines||[]).map((line,i)=><tr key={line._id||i}><td>{line.accountHead?.name||"—"}</td><td>₹{money(line.amount)}</td><td>{line.customer?.name||"—"}</td><td>{line.narration||"—"}</td></tr>)}
+         </tbody></table></div>
+         {r.remarks&&<p>{r.remarks}</p>}
+        </div>
+       </td></tr>}
+      </React.Fragment>)}
+     </tbody>
+    </table>
+    <div className="expense-table-footer"><span>Showing 1–{filtered.length} of {filtered.length} records</span><span>Page 1</span></div>
+   </div>}
   {modal&&createPortal(<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setModal(false);}}><div className="form-modal expense-voucher-modal">
    <div className="modal-header"><div><div className="form-kicker">{editing?"UPDATE VOUCHER":"NEW EXPENSE VOUCHER"}</div><h2>{editing?"Edit":"Create"} Expense Voucher</h2><p>Enter the payee, expense lines and payment details.</p></div><button className="icon-button" onClick={()=>setModal(false)}>×</button></div>
    <form noValidate onSubmitCapture={validateRequiredFields} onInput={clearFieldValidation} onChange={clearFieldValidation} onSubmit={save}><div className="expense-form-grid">

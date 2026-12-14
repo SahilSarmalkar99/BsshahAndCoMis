@@ -5,7 +5,7 @@ const router = express.Router({ mergeParams: true });
 
 router.use(authenticate);
 router.use((req, res, next) => {
-  const action = req.method === "GET" ? "read"
+  const action = req.path === "/next-number" ? "create" : req.method === "GET" ? "read"
     : req.method === "POST" ? "create"
     : ["PATCH", "PUT"].includes(req.method) ? "update"
     : req.method === "DELETE" ? "delete" : null;
@@ -13,6 +13,7 @@ router.use((req, res, next) => {
   return requirePermission(req.params.transactionType, action)(req, res, next);
 });
 router.get("/billing-sources", requirePermission("billing", "read"), controller.billingSources);
+router.get("/next-number", controller.nextAssignmentNumber);
 router.get("/", controller.list);
 router.post("/", controller.create);
 router.patch("/:id", controller.update);

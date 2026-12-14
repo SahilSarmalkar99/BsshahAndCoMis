@@ -13,5 +13,6 @@ router.get("/users", authenticate, requireAdmin, asyncHandler(controller.listUse
 router.post("/users", authenticate, requireAdmin, asyncHandler(controller.createUser));
 router.patch("/users/:id/permissions", authenticate, requireAdmin, asyncHandler(controller.updatePermissions));
 router.patch("/users/:id", authenticate, requireAdmin, asyncHandler(controller.updateEmployee));
+router.delete("/users/:id", authenticate, requireAdmin, asyncHandler(controller.removeEmployeeAccount));
 
 module.exports = router;

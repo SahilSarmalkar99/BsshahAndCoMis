@@ -6,6 +6,7 @@ const masterRoutes = require("./master");
 const authRoutes = require("./auth/authRoutes");
 const transactionRoutes = require("./transactions");
 const workflowRoutes = require("./transactions/routes/workflowRoutes");
+const reportRoutes = require("./transactions/routes/reportRoutes");
 
 const app = express();
 
@@ -24,6 +25,7 @@ app.get("/api/health", (req, res) => {
 app.use("/api/auth", authRoutes);
 app.use("/api/masters", masterRoutes);
 app.use("/api/workflows", workflowRoutes);
+app.use("/api/reports", reportRoutes);
 app.use("/api/transactions", transactionRoutes);
 
 app.use((req, res) => {

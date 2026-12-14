@@ -12,6 +12,7 @@ router.get("/my-employee", asyncHandler(controller.myEmployee));
 router.get("/daily-time-sheet-options", requirePermission("daily-time-sheet","read"), asyncHandler(controller.dailyTimeSheetOptions));
 router.get("/daily-time-sheets", (req,res,next)=>requirePermission(req.query.view === "approvals" ? "daily-overtime-approval" : "daily-time-sheet","read")(req,res,next), asyncHandler(controller.listDailyTimeSheets));
 router.post("/daily-time-sheets", requirePermission("daily-time-sheet","create"), asyncHandler(controller.createDailyTimeSheet));
+router.put("/daily-time-sheets/:id", requirePermission("daily-time-sheet","update"), asyncHandler(controller.updateDailyTimeSheet));
 router.post("/daily-time-sheets/:id/review", requirePermission("daily-overtime-approval","update"), asyncHandler(controller.reviewDailyTimeSheet));
 router.get("/daily-planning", requirePermission("daily-time-sheet","read"), asyncHandler(controller.listPlanning));
 router.post("/daily-planning", requirePermission("daily-time-sheet","create"), asyncHandler(controller.createPlanning));

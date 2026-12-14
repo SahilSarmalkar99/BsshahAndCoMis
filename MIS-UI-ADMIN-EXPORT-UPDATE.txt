@@ -1,0 +1,20 @@
+MIS UI and System Admin Update
+
+1. System Admin-only client/employee removal:
+   - Client and employee DELETE actions are restricted to ADMIN in backend middleware.
+   - Removal is a soft deactivation (status=INACTIVE) to preserve historical assignments, invoices and audit references.
+   - Deactivating an employee also disables any linked MIS login account.
+
+2. Master-section exports:
+   - Every Master section now offers Excel-compatible CSV, PDF (via browser Print / Save as PDF), and Word-compatible DOC export.
+   - Exports include all configured fields for the selected section, not just the visible table columns, plus status.
+   - Exports follow the current search/filter result set.
+
+3. Time & Attendance and Billing UI:
+   - Improved spacing, typography, card hierarchy, table readability, metric cards, responsive layouts and billing totals presentation.
+   - Mobile layouts remain scrollable and usable.
+
+Validation:
+- Backend modified files passed `node --check`.
+- All frontend JSX files passed TypeScript JSX transpilation syntax checks.
+- A full Vite production build and live MongoDB integration test were not run.
