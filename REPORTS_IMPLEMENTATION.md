@@ -44,3 +44,10 @@ Install dependencies in the existing `backend` and `frontend` folders using the 
 - The export date range follows the selected date filters. When no date range is supplied, it defaults to the current financial year start (1 April) through today.
 - Current transaction data does not contain an opening petty-cash balance field. The Closing Balance column therefore represents the cumulative movement calculated from zero (debit minus credit), not a verified ledger balance. Link an opening balance source before using it as an accounting closing balance.
 - Client PAN, GST number, address and client group are read from the linked Client master. Missing master data is left blank.
+
+## Billing print template
+- Billing's Print action now uses the uploaded B. S. Shah & Co. one-page TAX INVOICE template (PDF page 1) instead of the previous generic invoice printout.
+- The on-screen billing register and billing-entry UI are unchanged; this layout is applied only to the browser print document.
+- Client PAN, GSTIN, address and state are populated from the linked Client master for invoice printing.
+- Invoice number/date, payment terms, place of supply, PO details, service narration, out-of-pocket amount, taxable value, GST breakdown, total tax, invoice total, amount in words and firm bank/signatory details are mapped into the supplied layout.
+- Firm contact, PAN, GSTIN, MSME, SAC and bank details follow the uploaded sample invoice. Review these fixed firm details if they change.

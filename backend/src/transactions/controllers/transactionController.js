@@ -66,7 +66,7 @@ exports.list = asyncHandler(async (req, res) => {
   const pageNumber = Math.max(parseInt(page, 10) || 1, 1);
   const pageSize = Math.min(Math.max(parseInt(limit, 10) || 100, 1), 200);
   const [data, total] = await Promise.all([
-    TransactionRecord.find(query).populate("client", "name contactPersons").populate("employee", "name").populate("thirdParty", "name supplierCode").populate("voucherLines.accountHead", "name code").populate("voucherLines.customer", "name").populate("voucherApprovedBy", "name").populate("assignmentClass", "name").populate("assignment", "referenceNo title assignmentType assessmentYear").populate("billingLines.employee", "name").populate("assignmentStatusHistory.changedBy", "name email").sort({ createdAt: -1 }).skip((pageNumber - 1) * pageSize).limit(pageSize),
+    TransactionRecord.find(query).populate("client", "name contactPersons panNo gstNo address state").populate("client.state", "name").populate("employee", "name").populate("thirdParty", "name supplierCode").populate("voucherLines.accountHead", "name code").populate("voucherLines.customer", "name").populate("voucherApprovedBy", "name").populate("assignmentClass", "name").populate("assignment", "referenceNo title assignmentType assessmentYear").populate("billingLines.employee", "name").populate("assignmentStatusHistory.changedBy", "name email").sort({ createdAt: -1 }).skip((pageNumber - 1) * pageSize).limit(pageSize),
     TransactionRecord.countDocuments(query)
   ]);
   res.json({ success: true, data, pagination: { page: pageNumber, limit: pageSize, total, pages: Math.ceil(total / pageSize) } });
