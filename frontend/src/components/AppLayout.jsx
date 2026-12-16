@@ -1,6 +1,6 @@
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
-  LayoutDashboard, Users, LogOut, ChevronDown, ShieldCheck,
+  LayoutDashboard, Users, LogOut, ChevronDown, ShieldCheck, Menu,
   Layers3, Database, Search, ArrowRight, ClipboardList, FileText
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -213,6 +213,7 @@ export default function AppLayout() {
     {mobileOpen && <button className="mobile-scrim" onClick={closeMobile} aria-label="Close navigation"/>}
     <main className="main-area bg-slate-50">
       <header className="topbar !bg-white !border-b !border-slate-200 !h-16 !px-4 md:!px-8">
+        <button type="button" className="mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Open navigation menu" aria-expanded={mobileOpen}><Menu size={21}/></button>
         <div className="breadcrumb">MIS <span>/</span> Workspace</div>
         <div className="topbar-right"><span className="online-dot"/> Secure session <div className="top-avatar">{user?.name?.slice(0,1)?.toUpperCase()}</div></div>
       </header>

@@ -2905,3 +2905,135 @@ input[type="date"]:focus,input[type="datetime-local"]:focus,input[type="month"]:
 .billing-export-field input{width:15px;height:15px;accent-color:#69539a;flex:0 0 auto}
 .billing-export-modal .modal-footer{position:sticky;bottom:0;background:#fff;border-top:1px solid #edf0f4;padding:14px 20px}
 @media(max-width:620px){.billing-export-fields{grid-template-columns:repeat(2,minmax(0,1fr));padding:14px}.billing-export-toolbar{align-items:flex-start;flex-direction:column}.billing-export-modal .modal-footer{padding:12px 14px}}
+
+
+/* Billing form refinement: clear hierarchy, readable controls and resilient layouts */
+.billing-modal-redesign{
+  width:min(1440px,96vw)!important;max-width:1440px!important;
+  max-height:94dvh!important;border:1px solid #dfe4ec!important;
+  border-radius:18px!important;box-shadow:0 24px 80px rgba(15,23,42,.22)!important;
+  overflow:hidden!important;background:#f8fafc!important;
+}
+.billing-modal-redesign>.modal-header{
+  position:sticky!important;top:0!important;z-index:4!important;
+  padding:20px 26px!important;background:#fff!important;
+  border-bottom:1px solid #e8edf3!important;
+}
+.billing-modal-redesign>.modal-header h2{font-size:24px!important;letter-spacing:-.55px!important;color:#172033!important}
+.billing-modal-redesign>.modal-header p{font-size:13px!important;color:#68758a!important;margin-top:4px!important}
+.billing-modal-redesign>form{padding:20px 24px 24px!important}
+.billing-modal-redesign .billing-layout{
+  grid-template-columns:minmax(0,1fr) 330px!important;gap:18px!important;align-items:start!important;
+}
+.billing-modal-redesign .billing-main-column{gap:16px!important}
+.billing-modal-redesign .billing-panel,
+.billing-modal-redesign .billing-summary-panel,
+.billing-modal-redesign .billing-finalize-panel{
+  border:1px solid #e1e7ef!important;border-radius:14px!important;
+  padding:19px!important;background:#fff!important;
+  box-shadow:0 2px 8px rgba(16,24,40,.035)!important;
+}
+.billing-modal-redesign .billing-panel>h3,
+.billing-modal-redesign .billing-summary-panel>h3{
+  font-size:15px!important;font-weight:750!important;letter-spacing:-.15px!important;
+  color:#172033!important;margin:0 0 16px!important;
+}
+.billing-modal-redesign .billing-form-grid{
+  grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:14px 16px!important;
+}
+.billing-modal-redesign .billing-period-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+.billing-modal-redesign .billing-tax-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+.billing-modal-redesign .form-field{min-width:0!important;gap:6px!important}
+.billing-modal-redesign .form-field label{
+  font-size:11px!important;font-weight:700!important;color:#475467!important;
+}
+.billing-modal-redesign .form-field input,
+.billing-modal-redesign .form-field select,
+.billing-modal-redesign .form-field textarea{
+  width:100%!important;max-width:100%!important;min-width:0!important;
+  min-height:40px!important;border:1px solid #d6dde7!important;border-radius:8px!important;
+  background:#fff!important;color:#1d2939!important;padding:8px 11px!important;
+  font-size:12px!important;box-shadow:none!important;transition:border-color .15s,box-shadow .15s!important;
+}
+.billing-modal-redesign .form-field input:focus,
+.billing-modal-redesign .form-field select:focus,
+.billing-modal-redesign .form-field textarea:focus{
+  outline:none!important;border-color:#ed8a45!important;
+  box-shadow:0 0 0 3px rgba(244,119,33,.12)!important;
+}
+.billing-modal-redesign .form-field input:disabled{background:#f4f6f8!important;color:#667085!important}
+.billing-modal-redesign .form-field small{font-size:10px!important;line-height:1.45!important;color:#8490a2!important}
+.billing-modal-redesign .billing-side-column{
+  position:sticky!important;top:0!important;gap:14px!important;
+}
+.billing-modal-redesign .billing-summary-panel{padding:20px!important}
+.billing-modal-redesign .billing-summary-panel .summary-total,
+.billing-modal-redesign .billing-summary-panel strong{font-variant-numeric:tabular-nums}
+.billing-modal-redesign .billing-summary-panel .net-amount,
+.billing-modal-redesign .billing-summary-panel .summary-grand-total{
+  padding-top:14px!important;margin-top:12px!important;border-top:1px solid #e8edf3!important;
+}
+.billing-modal-redesign .billing-panel table{width:100%!important;min-width:650px!important}
+.billing-modal-redesign .billing-panel .table-responsive,
+.billing-modal-redesign .billing-panel .billing-table-wrap{max-width:100%!important;overflow-x:auto!important}
+.billing-modal-redesign .billing-panel button,
+.billing-modal-redesign .billing-side-column button{border-radius:8px!important}
+@media(max-width:1100px){
+ .billing-modal-redesign{width:98vw!important}
+ .billing-modal-redesign .billing-layout{grid-template-columns:minmax(0,1fr) 290px!important;gap:13px!important}
+ .billing-modal-redesign .billing-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .billing-modal-redesign .billing-period-grid,.billing-modal-redesign .billing-tax-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@media(max-width:760px){
+ .billing-modal-redesign{width:100vw!important;max-width:100vw!important;height:100dvh!important;max-height:100dvh!important;border:0!important;border-radius:0!important}
+ .billing-modal-redesign>.modal-header{padding:14px 16px!important}
+ .billing-modal-redesign>.modal-header h2{font-size:20px!important}
+ .billing-modal-redesign>form{padding:12px 12px 18px!important}
+ .billing-modal-redesign .billing-layout{display:flex!important;flex-direction:column!important;gap:12px!important}
+ .billing-modal-redesign .billing-main-column{display:flex!important;flex-direction:column!important;width:100%!important;order:2!important;gap:12px!important}
+ .billing-modal-redesign .billing-side-column{position:static!important;width:100%!important;order:1!important}
+ .billing-modal-redesign .billing-panel,
+ .billing-modal-redesign .billing-summary-panel,
+ .billing-modal-redesign .billing-finalize-panel{padding:14px!important;border-radius:11px!important}
+ .billing-modal-redesign .billing-panel>h3{font-size:14px!important;margin-bottom:12px!important}
+ .billing-modal-redesign .billing-form-grid,
+ .billing-modal-redesign .billing-period-grid,
+ .billing-modal-redesign .billing-tax-grid{grid-template-columns:minmax(0,1fr)!important;gap:11px!important}
+ .billing-modal-redesign .billing-form-grid .field-wide{grid-column:1/-1!important}
+ .billing-modal-redesign .billing-panel table{min-width:620px!important}
+ .billing-modal-redesign .billing-side-column .billing-summary-panel{position:static!important}
+ .billing-modal-redesign .modal-footer{position:sticky!important;bottom:0!important;background:#fff!important;z-index:3!important}
+ .mobile-menu{width:38px;height:38px;place-items:center;border:1px solid #e2e8f0;border-radius:9px;background:#fff;color:#344054;flex:none}
+}
+
+
+/* Billing modal footer: flush to the actual bottom edge, with no inherited modal padding gap */
+.form-modal.billing-modal.billing-modal-redesign{
+  padding:0!important;
+  overflow:hidden!important;
+  display:flex!important;
+  flex-direction:column!important;
+}
+.form-modal.billing-modal.billing-modal-redesign>form{
+  padding-bottom:0!important;
+  margin-bottom:0!important;
+  min-height:0!important;
+}
+.form-modal.billing-modal.billing-modal-redesign>form>.modal-footer{
+  position:sticky!important;
+  bottom:0!important;
+  flex:0 0 auto!important;
+  margin:14px calc(clamp(16px,2.1vw,30px)*-1) 0!important;
+  padding:12px clamp(16px,2.1vw,30px)!important;
+  padding-bottom:max(12px,env(safe-area-inset-bottom))!important;
+  background:#fff!important;
+  border-top:1px solid #e4e7ec!important;
+  box-shadow:0 -3px 12px rgba(16,24,40,.045)!important;
+}
+@media(max-width:760px){
+  .form-modal.billing-modal.billing-modal-redesign>form>.modal-footer{
+    margin:12px -12px 0!important;
+    padding:11px 12px!important;
+    padding-bottom:max(11px,env(safe-area-inset-bottom))!important;
+  }
+}

@@ -13,6 +13,7 @@ const TransactionRecordSchema = new Schema({
   subActivityId: { type: Schema.Types.ObjectId, ref: "SubActivity", default: null },
   billingEntity: { type: Schema.Types.ObjectId, ref: "Client", default: null },
   interimBill: { type: Boolean, default: false },
+  billingFrequency: { type: String, enum: ["CUSTOM", "MONTHLY", "QUARTERLY"], default: "CUSTOM" },
   billingActivity: { type: String, trim: true, default: "" },
   billingSubActivity: { type: String, trim: true, default: "" },
   subAssignment: { type: String, trim: true, default: "" },
