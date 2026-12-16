@@ -8,11 +8,14 @@ import api from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import { validateRequiredFields, clearFieldValidation } from "../utils/validateForm";
 import PaginatedTable from "../components/PaginatedTable";
+import NasPathActions from "../components/NasPathActions";
 
+const nasFileUrl = (value) => { const path = String(value || "").replace(/\\/g, "/"); return path.startsWith("//") ? `file:${path}` : `file:///${path}`; };
 const today=()=>new Date().toISOString().slice(0,10);
 const money=n=>Number(n||0).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
 const blankLine=()=>({accountHead:"",amount:"",customer:"",narration:""});
-const blank=()=>({transactionDate:today(),payToType:"EMPLOYEE",employee:"",thirdParty:"",assignment:"",voucherLines:[blankLine()],paymentMode:"CASH",chequeNo:"",remarks:""});
+const blankTravel=()=>({name:"",fromLocation:"",toLocation:"",purpose:"",mode:"",client:"",task:""});
+const blank=()=>({transactionDate:today(),payToType:"EMPLOYEE",employee:"",thirdParty:"",assignment:"",voucherLines:[blankLine()],travelDetails:[blankTravel()],voucherProofPath:"",paymentMode:"CASH",chequeNo:"",remarks:""});
 const dateLabel=v=>v?new Date(v).toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"}):"—";
 function Tag({value}){return <span className={`status-tag ${value==="APPROVED"?"active":value==="REJECTED"||value==="CANCELLED"?"inactive":""}`}><i/>{value||"PENDING"}</span>;}
 
@@ -37,8 +40,10 @@ export default function ExpenseVoucherPage(){
  const total=useMemo(()=>form.voucherLines.reduce((s,l)=>s+Number(l.amount||0),0),[form.voucherLines]);
  const updateLine=(i,k,v)=>setForm(f=>({...f,voucherLines:f.voucherLines.map((l,n)=>n===i?{...l,[k]:v}:l)}));
  const openNew=()=>{setEditing(null);setForm(blank());setError("");setModal(true);};
- const openEdit=r=>{setEditing(r);setForm({transactionDate:r.transactionDate?new Date(r.transactionDate).toISOString().slice(0,10):today(),payToType:r.payToType||"EMPLOYEE",employee:r.employee?._id||"",thirdParty:r.thirdParty?._id||"",assignment:r.assignment?._id||r.assignment||"",voucherLines:(r.voucherLines||[]).map(l=>({accountHead:l.accountHead?._id||l.accountHead||"",amount:String(l.amount??""),customer:l.customer?._id||l.customer||"",narration:l.narration||""})),paymentMode:r.paymentMode||"CASH",chequeNo:r.chequeNo||"",remarks:r.remarks||""});setError("");setModal(true);};
- const save=async e=>{e.preventDefault();setSaving(true);setError("");try{const payload={...form,title:"Expense Voucher",totalAmount:total,amount:total,assignment:form.assignment||null,employee:form.payToType==="EMPLOYEE"?(form.employee||null):null,thirdParty:form.payToType==="THIRD_PARTY"?(form.thirdParty||null):null,voucherLines:form.voucherLines.map(l=>({...l,amount:Number(l.amount||0),accountHead:l.accountHead||null,customer:l.customer||null}))};if(editing)await api.patch(`/transactions/expense-voucher/${editing._id}`,payload);else await api.post("/transactions/expense-voucher",payload);setModal(false);await load();}catch(e){setError(e.response?.data?.message||"Unable to save voucher.");}finally{setSaving(false);}};
+ const openEdit=r=>{setEditing(r);setForm({transactionDate:r.transactionDate?new Date(r.transactionDate).toISOString().slice(0,10):today(),payToType:r.payToType||"EMPLOYEE",employee:r.employee?._id||"",thirdParty:r.thirdParty?._id||"",assignment:r.assignment?._id||r.assignment||"",voucherLines:(r.voucherLines||[]).map(l=>({accountHead:l.accountHead?._id||l.accountHead||"",amount:String(l.amount??""),customer:l.customer?._id||l.customer||"",narration:l.narration||""})),travelDetails:(r.travelDetails||[]).map(x=>({...x,client:x.client?._id||x.client||""})),voucherProofPath:r.voucherProofPath||"",paymentMode:r.paymentMode||"CASH",chequeNo:r.chequeNo||"",remarks:r.remarks||""});setError("");setModal(true);};
+ const save=async e=>{e.preventDefault();setSaving(true);setError("");try{const payload={...form,title:"Expense Voucher",totalAmount:total,amount:total,assignment:form.assignment||null,employee:form.payToType==="EMPLOYEE"?(form.employee||null):null,thirdParty:form.payToType==="THIRD_PARTY"?(form.thirdParty||null):null,voucherLines:form.voucherLines.map(l=>({...l,amount:Number(l.amount||0),accountHead:l.accountHead||null,customer:l.customer||null})),
+travelDetails:form.travelDetails.map(x=>({...x,client:x.client||null})).filter(x=>Object.values(x).some(v=>String(v||"").trim())),
+voucherProofPath:form.voucherProofPath.trim()};if(editing)await api.patch(`/transactions/expense-voucher/${editing._id}`,payload);else await api.post("/transactions/expense-voucher",payload);setModal(false);await load();}catch(e){setError(e.response?.data?.message||"Unable to save voucher.");}finally{setSaving(false);}};
  const review=async(r,decision)=>{try{await api.patch(`/transactions/expense-voucher-approval/${r._id}/review-expense-voucher`,{decision,remarks:remarks[r._id]||""});await load();}catch(e){setError(e.response?.data?.message||"Unable to review voucher.");}};
  const filtered=records.filter(r=>JSON.stringify(r).toLowerCase().includes(search.toLowerCase()));
  return <div className="page-enter expense-voucher-page">
@@ -70,15 +75,29 @@ export default function ExpenseVoucherPage(){
         {approval&&<td><input className="expense-review-inline" placeholder="Review remarks…" value={remarks[r._id]||""} onChange={ev=>setRemarks(v=>({...v,[r._id]:ev.target.value}))}/></td>}
         <td><div className="expense-table-actions">
          {approval&&canApprove?<><button className="approve-button" onClick={()=>review(r,"APPROVED")}><CheckCircle2 size={14}/>Approve</button><button className="reject-button" onClick={()=>review(r,"REJECTED")}><XCircle size={14}/>Reject</button></>:!approval&&canUpdate?<button className="expense-icon-action" title="Edit voucher" onClick={()=>openEdit(r)}>✎</button>:null}
-         <button className="expense-icon-action" title="View line details" onClick={()=>setExpanded(v=>({...v,[r._id]:!v[r._id]}))}>◉</button>
+         <button className="expense-details-toggle" title="View voucher details" onClick={()=>setExpanded(v=>({...v,[r._id]:!v[r._id]}))}>{expanded[r._id]?"Hide details":"View details"}</button>
         </div></td>
        </tr>
        {expanded[r._id]&&<tr className="expense-expanded-row"><td colSpan={approval?11:10}>
-        <div className="expense-expanded-content"><strong>Voucher line details · {r.referenceNo}</strong>
-         <div className="expense-lines-table"><PaginatedTable><thead><tr><th>Account Head</th><th>Amount</th><th>Customer</th><th>Narration</th></tr></thead><tbody>
-          {(r.voucherLines||[]).map((line,i)=><tr key={line._id||i}><td>{line.accountHead?.name||"—"}</td><td>₹{money(line.amount)}</td><td>{line.customer?.name||"—"}</td><td>{line.narration||"—"}</td></tr>)}
-         </tbody></PaginatedTable></div>
-         {r.remarks&&<p>{r.remarks}</p>}
+        <div className="expense-detail-panel">
+         <div className="expense-detail-header"><div><span className="expense-detail-kicker">VOUCHER RECORD</span><h3>Voucher details</h3><p>{r.referenceNo||"Expense voucher"} · {dateLabel(r.transactionDate)}</p></div><div className="expense-detail-total"><span>Total amount</span><strong>₹{money(r.totalAmount??r.amount)}</strong></div></div>
+         <div className="expense-detail-summary">
+          <div><span>Payee</span><strong>{r.payToType==="THIRD_PARTY"?(r.thirdParty?.name||"Third party"):(r.employee?.name||"Employee")}</strong></div>
+          <div><span>Payment mode</span><strong>{r.paymentMode||"CASH"}</strong></div>
+          <div><span>Assignment</span><strong>{r.assignment?.referenceNo||"Not linked"}</strong></div>
+          <div><span>Status</span><strong>{r.status||"—"}</strong></div>
+         </div>
+         <section className="expense-proof-panel">
+          <div className="expense-proof-panel-head"><div><strong>Supporting document</strong><span>NAS proof path for audit verification</span></div><span className={r.voucherProofPath?"expense-proof-status":"expense-proof-missing"}>{r.voucherProofPath?"PROOF PATH ADDED":"NO PROOF PATH"}</span></div>
+          {r.voucherProofPath?<NasPathActions path={r.voucherProofPath} />:<p className="expense-proof-empty">No voucher proof path was saved for this expense.</p>}
+         </section>
+         {!!(r.travelDetails||[]).length&&<section className="expense-detail-section"><div className="expense-detail-section-title"><div><h4>Travel details</h4><p>{r.travelDetails.length} journey record{r.travelDetails.length===1?"":"s"}</p></div></div>
+          <div className="expense-detail-table-wrap"><table className="expense-detail-table"><thead><tr><th>Traveller</th><th>Route</th><th>Purpose</th><th>Mode</th><th>Client</th><th>Task</th></tr></thead><tbody>{r.travelDetails.map((x,i)=><tr key={i}><td>{x.name||"—"}</td><td><span>{x.fromLocation||"—"}</span><span className="expense-route-arrow">→</span><span>{x.toLocation||"—"}</span></td><td>{x.purpose||"—"}</td><td>{x.mode||"—"}</td><td>{x.client?.name||"—"}</td><td>{x.task||"—"}</td></tr>)}</tbody></table></div>
+         </section>}
+         <section className="expense-detail-section"><div className="expense-detail-section-title"><div><h4>Expense breakdown</h4><p>{(r.voucherLines||[]).length} line item{(r.voucherLines||[]).length===1?"":"s"}</p></div></div>
+          <div className="expense-detail-table-wrap"><table className="expense-detail-table expense-breakdown-table"><thead><tr><th>Account head</th><th>Customer</th><th>Narration</th><th className="numeric">Amount</th></tr></thead><tbody>{(r.voucherLines||[]).map((line,i)=><tr key={line._id||i}><td>{line.accountHead?.name||"—"}</td><td>{line.customer?.name||"—"}</td><td>{line.narration||"—"}</td><td className="numeric">₹{money(line.amount)}</td></tr>)}</tbody><tfoot><tr><td colSpan="3">Total</td><td className="numeric">₹{money(r.totalAmount??r.amount)}</td></tr></tfoot></table></div>
+         </section>
+         {r.remarks&&<div className="expense-detail-remarks"><strong>Remarks</strong><p>{r.remarks}</p></div>}
         </div>
        </td></tr>}
       </React.Fragment>)}
@@ -96,6 +115,20 @@ export default function ExpenseVoucherPage(){
    </div>
    <div className="expense-lines-heading"><div><h3>Expense line details</h3><p>Add one or more account-wise expense entries.</p></div><button type="button" className="secondary-button" onClick={()=>setForm(f=>({...f,voucherLines:[...f.voucherLines,blankLine()]}))}><Plus size={15}/> Add line</button></div>
    <div className="expense-edit-lines">{form.voucherLines.map((l,i)=><div className="expense-edit-row" key={i}><div className="form-field"><label>Account Head *</label><select required value={l.accountHead} onChange={e=>updateLine(i,"accountHead",e.target.value)}><option value="">Select account head</option>{heads.map(h=><option key={h._id} value={h._id}>{h.name}</option>)}</select></div><div className="form-field"><label>Amount *</label><input required type="number" min="0.01" step="0.01" value={l.amount} onChange={e=>updateLine(i,"amount",e.target.value)}/></div><div className="form-field"><label>Customer</label><select value={l.customer} onChange={e=>updateLine(i,"customer",e.target.value)}><option value="">Select customer</option>{clients.map(c=><option key={c._id} value={c._id}>{c.name}</option>)}</select></div><div className="form-field"><label>Narration</label><input value={l.narration} onChange={e=>updateLine(i,"narration",e.target.value)} placeholder="Purpose / details"/></div><button type="button" className="icon-button expense-remove-line" disabled={form.voucherLines.length===1} onClick={()=>setForm(f=>({...f,voucherLines:f.voucherLines.filter((_,n)=>n!==i)}))} title="Remove line"><Trash2 size={17}/></button></div>)}</div>
+   <div className="expense-lines-heading expense-travel-heading"><div><h3>Travel & task details</h3><p>Capture who travelled, the route, purpose and related client/task for verification and billing.</p></div><button type="button" className="secondary-button" onClick={()=>setForm(f=>({...f,travelDetails:[...f.travelDetails,blankTravel()]}))}><Plus size={15}/> Add travel row</button></div>
+   <div className="expense-travel-list">{form.travelDetails.map((x,i)=><section className="expense-travel-card" key={`travel-${i}`}>
+    <div className="expense-travel-card-head"><div><span className="expense-travel-index">TRAVEL {String(i+1).padStart(2,"0")}</span><strong>Journey details</strong></div><button type="button" className="expense-remove-travel" disabled={form.travelDetails.length===1} onClick={()=>setForm(f=>({...f,travelDetails:f.travelDetails.filter((_,n)=>n!==i)}))} title="Remove travel row"><Trash2 size={15}/> Remove</button></div>
+    <div className="expense-travel-grid">
+     <div className="form-field"><label>Traveller name</label><input value={x.name} onChange={e=>setForm(f=>({...f,travelDetails:f.travelDetails.map((v,n)=>n===i?{...v,name:e.target.value}:v)}))} placeholder="Enter traveller name"/></div>
+     <div className="form-field"><label>From</label><input value={x.fromLocation} onChange={e=>setForm(f=>({...f,travelDetails:f.travelDetails.map((v,n)=>n===i?{...v,fromLocation:e.target.value}:v)}))} placeholder="Starting location"/></div>
+     <div className="form-field"><label>To</label><input value={x.toLocation} onChange={e=>setForm(f=>({...f,travelDetails:f.travelDetails.map((v,n)=>n===i?{...v,toLocation:e.target.value}:v)}))} placeholder="Destination"/></div>
+     <div className="form-field expense-travel-purpose"><label>Purpose</label><input value={x.purpose} onChange={e=>setForm(f=>({...f,travelDetails:f.travelDetails.map((v,n)=>n===i?{...v,purpose:e.target.value}:v)}))} placeholder="Reason for travel / work performed"/></div>
+     <div className="form-field"><label>Mode of travel</label><select value={x.mode} onChange={e=>setForm(f=>({...f,travelDetails:f.travelDetails.map((v,n)=>n===i?{...v,mode:e.target.value}:v)}))}><option value="">Select mode</option>{["Train","Cab / Taxi","Bus","Flight","Auto","Personal Vehicle","Other"].map(mode=><option key={mode} value={mode}>{mode}</option>)}</select></div>
+     <div className="form-field"><label>Client</label><select value={x.client} onChange={e=>setForm(f=>({...f,travelDetails:f.travelDetails.map((v,n)=>n===i?{...v,client:e.target.value}:v)}))}><option value="">Select client</option>{clients.map(c=><option key={c._id} value={c._id}>{c.name}</option>)}</select></div>
+     <div className="form-field expense-travel-task"><label>Task / Assignment</label><input value={x.task} onChange={e=>setForm(f=>({...f,travelDetails:f.travelDetails.map((v,n)=>n===i?{...v,task:e.target.value}:v)}))} placeholder="Enter assignment or task"/></div>
+    </div>
+   </section>)}</div>
+   <div className="form-field"><label>Voucher proof path (NAS)</label><input value={form.voucherProofPath} onChange={e=>setForm({...form,voucherProofPath:e.target.value})} placeholder="\\\\NAS\\Finance\\Vouchers\\voucher-proof.pdf"/><small>Enter the shared NAS path where the voucher scan / receipt is stored. Admins can open the path from the voucher record.</small></div>
    <div className="expense-form-bottom"><div className="form-field"><label>Payment Mode</label><div className="expense-radio"><label><input type="radio" checked={form.paymentMode==="CASH"} onChange={()=>setForm({...form,paymentMode:"CASH",chequeNo:""})}/> Cash</label><label><input type="radio" checked={form.paymentMode==="CHEQUE"} onChange={()=>setForm({...form,paymentMode:"CHEQUE"})}/> Cheque</label></div></div>{form.paymentMode==="CHEQUE"&&<div className="form-field"><label>Cheque No. *</label><input required value={form.chequeNo} onChange={e=>setForm({...form,chequeNo:e.target.value})}/></div>}<div className="expense-total-box"><span>Total</span><strong>₹{money(total)}</strong></div></div>
    <div className="form-field"><label>Remarks</label><textarea rows="2" value={form.remarks} onChange={e=>setForm({...form,remarks:e.target.value})}/></div>
    {error&&<div className="error-message">{error}</div>}<div className="modal-footer"><button type="button" className="secondary-button" onClick={()=>setModal(false)}>Cancel</button><button className="primary-button" disabled={saving||total<=0}>{saving?<LoadingSpinner inline size="sm" label="Saving…"/>:"Save voucher"}</button></div></form>

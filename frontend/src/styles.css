@@ -2775,3 +2775,120 @@ input[type="date"]:focus,input[type="datetime-local"]:focus,input[type="month"]:
 @media (prefers-reduced-motion: reduce) {
   .animate-spin { animation-duration: 1.8s !important; }
 }
+
+
+/* Expense voucher travel details and proof verification refresh */
+.expense-travel-heading{margin-top:22px}
+.expense-travel-list{display:flex;flex-direction:column;gap:12px}
+.expense-travel-card{min-width:0;padding:15px 16px 16px;border:1px solid #dfe5ee;border-radius:14px;background:linear-gradient(180deg,#fbfcfe 0%,#f7f9fc 100%);box-shadow:0 1px 2px rgba(16,24,40,.04)}
+.expense-travel-card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px;padding-bottom:10px;border-bottom:1px solid #e8edf3}
+.expense-travel-card-head>div{display:flex;align-items:center;gap:10px;min-width:0}
+.expense-travel-index{display:inline-flex;align-items:center;padding:4px 8px;border-radius:6px;background:#eef2ff;color:#5145a5;font-size:10px;font-weight:800;letter-spacing:.07em}
+.expense-travel-card-head strong{font-size:13px;color:#344054;font-weight:700}
+.expense-remove-travel{display:inline-flex;align-items:center;gap:6px;padding:7px 9px;border:1px solid #f1d5d8;border-radius:8px;background:#fff;color:#b42336;font-size:12px;font-weight:600}
+.expense-remove-travel:disabled{opacity:.35;cursor:not-allowed}
+.expense-travel-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px 12px;align-items:start}
+.expense-travel-grid .form-field{min-width:0;gap:6px}
+.expense-travel-grid .form-field label{font-size:11px;font-weight:700;color:#475467}
+.expense-travel-grid .form-field input,.expense-travel-grid .form-field select{width:100%;min-width:0;height:42px;border:1px solid #d7dee8;border-radius:9px;background:#fff;padding:0 11px;font-size:13px;color:#344054;box-shadow:0 1px 2px rgba(16,24,40,.03)}
+.expense-travel-grid .form-field input:focus,.expense-travel-grid .form-field select:focus{outline:none;border-color:#8b75b5;box-shadow:0 0 0 3px rgba(139,117,181,.12)}
+.expense-travel-purpose{grid-column:span 2}
+.expense-travel-task{grid-column:span 2}
+.expense-details-toggle{padding:7px 10px;border:1px solid #d8dfea;border-radius:8px;background:#fff;color:#475467;font-size:12px;font-weight:650;white-space:nowrap}
+.expense-details-toggle:hover{background:#f8fafc;border-color:#aeb9c8}
+.expense-expanded-content{display:flex;flex-direction:column;gap:13px;padding:16px;background:#fbfcfe;border:1px solid #e4e9f0;border-radius:12px}
+.expense-expanded-content>strong{font-size:14px;color:#253047}
+.expense-proof-panel{display:flex;flex-direction:column;gap:10px;padding:13px 14px;border:1px solid #dbe3ed;border-radius:11px;background:#fff}
+.expense-proof-panel-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.expense-proof-panel-head>div{display:flex;flex-direction:column;gap:3px}
+.expense-proof-panel-head strong{font-size:13px;color:#344054}
+.expense-proof-panel-head span{font-size:11px;color:#667085}
+.expense-proof-status,.expense-proof-missing{display:inline-flex!important;flex-direction:row!important;align-items:center;padding:4px 8px;border-radius:999px;background:#ecfdf3;color:#027a48!important;font-size:10px!important;font-weight:800;white-space:nowrap}
+.expense-proof-missing{background:#fff4ed;color:#b54708!important}
+.expense-proof-empty{margin:0;color:#667085;font-size:12px}
+.expense-expanded-content .expense-proof-panel code{font-size:12px;line-height:1.5}
+.expense-expanded-content .expense-lines-table{margin-top:0}
+@media(max-width:900px){.expense-travel-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.expense-travel-purpose,.expense-travel-task{grid-column:span 2}}
+@media(max-width:560px){.expense-travel-card{padding:12px}.expense-travel-grid{grid-template-columns:1fr}.expense-travel-purpose,.expense-travel-task{grid-column:auto}.expense-proof-panel-head{align-items:flex-start;flex-direction:column}}
+
+/* Clean, compact expense voucher expanded record */
+.expense-expanded-row>td{padding:0!important;background:#f7f9fc!important;border-bottom:1px solid #e4e9f0!important}
+.expense-detail-panel{display:flex;flex-direction:column;gap:16px;padding:20px 22px 22px;border-top:1px solid #e5eaf1}
+.expense-detail-header{display:flex;align-items:center;justify-content:space-between;gap:18px;padding-bottom:13px;border-bottom:1px solid #e7ebf1}
+.expense-detail-header h3{margin:3px 0 2px;font-size:16px;font-weight:750;color:#253047}
+.expense-detail-header p{margin:0;color:#667085;font-size:12px}
+.expense-detail-kicker{font-size:10px;font-weight:800;letter-spacing:.09em;color:#7b6aa7}
+.expense-detail-total{display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+.expense-detail-total span,.expense-detail-summary span{font-size:11px;color:#667085}
+.expense-detail-total strong{font-size:17px;font-weight:750;color:#253047;font-variant-numeric:tabular-nums}
+.expense-detail-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.expense-detail-summary>div{display:flex;flex-direction:column;gap:5px;min-width:0;padding:11px 12px;border:1px solid #e5eaf1;border-radius:9px;background:#fff}
+.expense-detail-summary strong{overflow-wrap:anywhere;font-size:12px;font-weight:650;color:#344054}
+.expense-proof-panel{padding:12px 14px;gap:9px}
+.expense-detail-section{display:flex;flex-direction:column;gap:9px;min-width:0}
+.expense-detail-section-title{display:flex;align-items:center;justify-content:space-between}
+.expense-detail-section-title h4{margin:0;font-size:13px;font-weight:750;color:#344054}
+.expense-detail-section-title p{margin:2px 0 0;font-size:11px;color:#667085}
+.expense-detail-table-wrap{width:100%;overflow-x:auto;border:1px solid #e3e8ef;border-radius:9px;background:#fff}
+.expense-detail-table{width:100%;border-collapse:collapse;min-width:720px}
+.expense-detail-table th{height:36px;padding:8px 11px;text-align:left;background:#f5f7fa;color:#667085;font-size:10px;font-weight:750;letter-spacing:.035em;white-space:nowrap;border-bottom:1px solid #e5eaf0}
+.expense-detail-table td{padding:10px 11px;color:#344054;font-size:12px;line-height:1.45;vertical-align:top;border-bottom:1px solid #edf0f4}
+.expense-detail-table tbody tr:last-child td{border-bottom:0}
+.expense-detail-table .numeric{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.expense-detail-table tfoot td{background:#f8fafc;font-weight:750;border-top:1px solid #e2e8f0;border-bottom:0}
+.expense-route-arrow{display:inline-block;margin:0 7px;color:#98a2b3}
+.expense-detail-remarks{padding:11px 13px;border:1px solid #e5eaf1;border-radius:9px;background:#fff}
+.expense-detail-remarks strong{font-size:12px;color:#475467}
+.expense-detail-remarks p{margin:4px 0 0;font-size:12px;color:#667085;white-space:pre-wrap}
+@media(max-width:800px){.expense-detail-panel{padding:15px}.expense-detail-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.expense-detail-header{align-items:flex-start;flex-direction:column}.expense-detail-total{align-items:flex-start}.expense-detail-summary{grid-template-columns:1fr 1fr}}
+
+
+/* Client PDF Pack */
+.client-pdf-pack-page{max-width:1180px}
+.client-pdf-intro{display:flex;align-items:center;gap:14px;margin:18px 0;padding:17px 19px;border:1px solid #e2e8f0;border-radius:13px;background:#f8fafc}
+.client-pdf-intro-icon{display:grid;place-items:center;flex:0 0 44px;height:44px;border-radius:11px;background:#ede9fe;color:#6246a5}
+.client-pdf-intro strong{display:block;color:#253047;font-size:14px}
+.client-pdf-intro p{margin:4px 0 0;color:#667085;font-size:12px}
+.client-pdf-panel{padding:20px;border:1px solid #e2e8f0;border-radius:14px;background:#fff;box-shadow:0 2px 8px rgba(16,24,40,.035)}
+.client-pdf-panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:15px;margin-bottom:16px}
+.client-pdf-panel-head h2{margin:0;color:#253047;font-size:16px;font-weight:750}
+.client-pdf-panel-head p{margin:5px 0 0;color:#667085;font-size:12px}
+.client-pdf-count{padding:5px 9px;border-radius:999px;background:#f1f5f9;color:#475467;font-size:10px;font-weight:800;letter-spacing:.04em;white-space:nowrap}
+.client-pdf-upload{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:180px;padding:22px;border:1.5px dashed #cbd5e1;border-radius:12px;background:#fafbfc;text-align:center;cursor:pointer;transition:border-color .15s,background .15s}
+.client-pdf-upload:hover{border-color:#8b75b5;background:#faf8ff}
+.client-pdf-upload-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:#f0edfa;color:#61499a}
+.client-pdf-upload strong{color:#344054;font-size:13px}
+.client-pdf-upload>span{color:#98a2b3;font-size:11px}
+.client-pdf-upload .secondary-button{margin-top:4px}
+.client-pdf-alert{display:flex;align-items:flex-start;gap:8px;margin-top:13px;padding:10px 12px;border-radius:9px;font-size:12px}
+.client-pdf-alert.error{background:#fef3f2;color:#b42318}
+.client-pdf-alert.success{background:#ecfdf3;color:#027a48}
+.client-pdf-list{margin-top:18px;border:1px solid #e5eaf0;border-radius:11px;overflow:hidden}
+.client-pdf-list-head,.client-pdf-row{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(130px,.8fr) 90px minmax(155px,.9fr);align-items:center;gap:12px;padding:10px 13px}
+.client-pdf-list-head{background:#f8fafc;color:#667085;font-size:10px;font-weight:800;letter-spacing:.045em}
+.client-pdf-row{min-height:66px;border-top:1px solid #edf0f4}
+.client-pdf-file{display:flex;align-items:center;gap:10px;min-width:0}
+.client-pdf-file-icon{display:grid;place-items:center;flex:0 0 36px;height:36px;border-radius:9px;background:#fff1f0;color:#c43232}
+.client-pdf-file>div{display:flex;flex-direction:column;gap:3px;min-width:0}
+.client-pdf-file strong{overflow:hidden;color:#344054;font-size:12px;font-weight:650;text-overflow:ellipsis;white-space:nowrap}
+.client-pdf-file small{color:#98a2b3;font-size:10px}
+.client-pdf-row select{width:100%;height:35px;padding:0 9px;border:1px solid #d8e0e9;border-radius:8px;background:#fff;color:#475467;font-size:11px}
+.client-pdf-size{color:#667085;font-size:11px}
+.client-pdf-actions{display:flex;align-items:center;justify-content:flex-end;gap:5px}
+.client-pdf-order{margin-right:3px;color:#667085;font-size:11px;font-weight:750}
+.client-pdf-actions button{display:grid;place-items:center;width:29px;height:29px;border:1px solid #e1e6ed;border-radius:7px;background:#fff;color:#475467}
+.client-pdf-actions button:hover:not(:disabled){background:#f8fafc;border-color:#cbd5e1}
+.client-pdf-actions button:disabled{opacity:.35;cursor:not-allowed}
+.client-pdf-actions button.remove{color:#b42318}
+.client-pdf-empty{display:flex;flex-direction:column;align-items:center;gap:7px;padding:35px 12px;color:#98a2b3}
+.client-pdf-empty strong{color:#475467;font-size:13px}
+.client-pdf-empty span{font-size:11px;text-align:center}
+.client-pdf-footer{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:18px;padding-top:16px;border-top:1px solid #edf0f4}
+.client-pdf-footer>div{display:flex;flex-direction:column;gap:4px}
+.client-pdf-footer strong{color:#344054;font-size:12px}
+.client-pdf-footer span{color:#98a2b3;font-size:11px}
+.client-pdf-footer .primary-button{display:inline-flex;align-items:center;gap:8px}
+.client-pdf-footer .primary-button:disabled{opacity:.5;cursor:not-allowed}
+.client-pdf-privacy{margin:11px 2px;color:#98a2b3;font-size:11px;line-height:1.5}
+@media(max-width:720px){.client-pdf-panel{padding:14px}.client-pdf-list-head{display:none}.client-pdf-row{grid-template-columns:minmax(0,1fr) auto;gap:9px;padding:12px}.client-pdf-row>div:nth-child(2){grid-column:1;grid-row:2}.client-pdf-row>div:nth-child(3){display:none}.client-pdf-row .client-pdf-actions{grid-column:2;grid-row:1/3}.client-pdf-footer{align-items:stretch;flex-direction:column}.client-pdf-footer .primary-button{justify-content:center}.client-pdf-panel-head{align-items:center}}

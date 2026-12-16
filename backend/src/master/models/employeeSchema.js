@@ -7,6 +7,7 @@ const EmployeeSchema = new Schema({
   email: { type: String, lowercase: true, trim: true, default: "", index: true },
   employeeCode: { type: String, trim: true, uppercase: true, unique: true, sparse: true },
   employeeClass: { type: String, trim: true, default: "" },
+  responsibleRoles: { type: [String], enum: ["PARTNER", "MANAGER"], default: [] },
   designation: { type: Schema.Types.ObjectId, ref: "Designation", default: null, index: true },
   department: { type: Schema.Types.ObjectId, ref: "Department", default: null, index: true },
   qualification: { type: String, trim: true, default: "" },

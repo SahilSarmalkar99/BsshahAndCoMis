@@ -4,6 +4,16 @@ const bcrypt = require("bcryptjs");
 const asyncHandler = require("../../utils/asyncHandler");
 const base = require("./masterControllerFactory")(Employee, "Employee");
 
+const syncAssignmentEligibility = async (user, employee) => {
+  const current = Array.isArray(user.roles) ? user.roles : [];
+  const otherRoles = current.filter(role => !["PARTNER", "MANAGER"].includes(role));
+  const eligibleRoles = Array.isArray(employee.responsibleRoles) ? employee.responsibleRoles : [];
+  user.roles = [...new Set([...otherRoles, ...eligibleRoles])];
+  user.role = user.roles.includes("PARTNER") ? "PARTNER" : "EMPLOYEE";
+  if (!user.userCategory) user.userCategory = "PROFESSIONAL_TEAM";
+  await user.save();
+};
+
 exports.list = base.list;
 exports.getById = base.getById;
 exports.archive = base.archive;
@@ -27,12 +37,13 @@ exports.create = asyncHandler(async (req, res) => {
         if (String(loginPassword).length < 8) throw new Error("Password must be at least 8 characters.");
         existingUser.password = await bcrypt.hash(String(loginPassword),12);
       }
-      await existingUser.save();
+      await syncAssignmentEligibility(existingUser, employee);
       user = existingUser;
     } else {
       const hashed = await bcrypt.hash(String(loginPassword), 12);
       user = await User.create({
-        name: employee.name, email, password: hashed, role:"EMPLOYEE",
+        name: employee.name, email, password: hashed, role: employee.responsibleRoles?.includes("PARTNER") ? "PARTNER" : "EMPLOYEE",
+        userCategory: "PROFESSIONAL_TEAM", roles: employee.responsibleRoles || [],
         employeeId: employee._id, permissions:[]
       });
     }
@@ -61,7 +72,7 @@ exports.update = asyncHandler(async (req,res) => {
       if (String(loginPassword).length<8) return res.status(400).json({success:false,message:"Password must be at least 8 characters"});
       linked.password=await bcrypt.hash(String(loginPassword),12);
     }
-    await linked.save();
+    await syncAssignmentEligibility(linked, employee);
   }
   res.json({success:true,message:"Employee updated",data:employee});
 });

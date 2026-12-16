@@ -11,7 +11,7 @@ function validateType(type) {
 }
 
 function scopedPayload(body, type, userId, isCreate = false) {
-  const allowed = ["referenceNo", "title", "transactionDate", "client", "employee", "fromDate", "toDate", "amount", "description", "remarks", "status", "assignmentSeries", "personName", "assignmentType", "subAssignment", "activityId", "subActivityId", "billingEntity", "interimBill", "assignmentClass", "financialYear", "assessmentYear", "responsiblePartner", "responsibleManager", "chargeable", "chargeMode", "scheduledDate", "estimatedHours", "resourceEstimates", "dateOfSign", "dateOfUpload", "udinAckNo", "completionEntries", "completed", "completionDate", "completionTime", "closingRemarks", "payToType", "thirdParty", "assignment", "voucherLines", "paymentMode", "chequeNo", "totalAmount", "billCopy", "currencyCode", "sacCode", "sacDescription", "gstRate", "paymentDue", "poNumber", "poDate", "placeOfSupply", "narration", "tdsRate", "tdsCertificateNo", "authorisedBy", "billingLines", "billingActivity", "billingSubActivity", "outOfPocketExpense", "outOfPocketDetails", "outOfPocketVoucherNos", "manualOutOfPocketLines", "taxBreakdown", "taxableAmount", "tdsAmount", "amountReceivable", "netAmount"];
+  const allowed = ["referenceNo", "title", "transactionDate", "client", "employee", "fromDate", "toDate", "amount", "description", "remarks", "status", "assignmentSeries", "personName", "assignmentType", "subAssignment", "activityId", "subActivityId", "billingEntity", "interimBill", "assignmentClass", "financialYear", "assessmentYear", "responsiblePartner", "responsibleManager", "chargeable", "chargeMode", "scheduledDate", "estimatedHours", "resourceEstimates", "dateOfSign", "dateOfUpload", "udinAckNo", "completionEntries", "completed", "completionDate", "completionTime", "closingRemarks", "payToType", "thirdParty", "assignment", "voucherLines", "paymentMode", "chequeNo", "totalAmount", "serviceAmount", "billingProofPath", "voucherProofPath", "travelDetails", "billCopy", "currencyCode", "sacCode", "sacDescription", "gstRate", "paymentDue", "poNumber", "poDate", "placeOfSupply", "narration", "tdsRate", "tdsCertificateNo", "authorisedBy", "billingLines", "billingActivity", "billingSubActivity", "outOfPocketExpense", "outOfPocketDetails", "outOfPocketVoucherNos", "manualOutOfPocketLines", "taxBreakdown", "taxableAmount", "tdsAmount", "amountReceivable", "netAmount"];
   const payload = {};
   for (const key of allowed) {
     if (body[key] !== undefined) payload[key] = body[key];
@@ -28,6 +28,10 @@ function scopedPayload(body, type, userId, isCreate = false) {
       ...line,
       accountHead: line.accountHead || null,
       customer: line.customer || null
+    }));
+    payload.travelDetails = (Array.isArray(payload.travelDetails) ? payload.travelDetails : []).map((line) => ({
+      ...line,
+      client: line.client || null
     }));
   }
   payload.transactionType = type;
@@ -68,7 +72,7 @@ exports.list = asyncHandler(async (req, res) => {
   const pageNumber = Math.max(parseInt(page, 10) || 1, 1);
   const pageSize = Math.min(Math.max(parseInt(limit, 10) || 100, 1), 200);
   const [data, total] = await Promise.all([
-    TransactionRecord.find(query).populate("client", "name contactPersons panNo gstNo address state").populate("client.state", "name").populate("employee", "name").populate("thirdParty", "name supplierCode").populate("voucherLines.accountHead", "name code").populate("voucherLines.customer", "name").populate("voucherApprovedBy", "name").populate("assignmentClass", "name").populate("assignment", "referenceNo title assignmentType assessmentYear").populate("billingLines.employee", "name").populate("assignmentStatusHistory.changedBy", "name email").sort({ createdAt: -1 }).skip((pageNumber - 1) * pageSize).limit(pageSize),
+    TransactionRecord.find(query).populate("client", "name contactPersons panNo gstNo address state").populate("client.state", "name").populate("employee", "name").populate("thirdParty", "name supplierCode").populate("voucherLines.accountHead", "name code").populate("voucherLines.customer", "name").populate("travelDetails.client", "name").populate("voucherApprovedBy", "name").populate("assignmentClass", "name").populate("assignment", "referenceNo title assignmentType assessmentYear").populate("billingLines.employee", "name").populate("assignmentStatusHistory.changedBy", "name email").sort({ createdAt: -1 }).skip((pageNumber - 1) * pageSize).limit(pageSize),
     TransactionRecord.countDocuments(query)
   ]);
   res.json({ success: true, data, pagination: { page: pageNumber, limit: pageSize, total, pages: Math.ceil(total / pageSize) } });
@@ -153,6 +157,7 @@ exports.create = asyncHandler(async (req, res) => {
       }
     }
     const fixed = submittedLines.filter(x=>x.fixedCharge).map(x=>({date:x.date||payload.transactionDate,executiveName:String(x.executiveName||"FIXED CHARGES"),totalHours:Number(x.totalHours||0),rate:Number(x.rate||0),amount:Number(x.amount||0),workDetails:String(x.workDetails||""),fixedCharge:true}));
+    if (Number(req.body.serviceAmount || 0) > 0) fixed.push({date:payload.transactionDate,executiveName:"SERVICE AMOUNT",totalHours:0,rate:0,amount:Number(req.body.serviceAmount),workDetails:"Service amount entered by billing team",fixedCharge:true});
     payload.billingLines = [...generatedLines.map(line=>{ const match=submittedLines.find(x=>String(x.sourceEntryId||"")===String(line.sourceEntryId)); const rate=Number(match?.rate||0); return {...line,rate,amount:Number((line.totalHours*rate).toFixed(2))}; }),...fixed];
     const serviceAmount = payload.billingLines.reduce((sum,line)=>sum+Number(line.amount||0),0);
     const priorExpenseBills = await TransactionRecord.find({transactionType:"billing",assignment:payload.assignment}).select("outOfPocketDetails.voucherNo");

@@ -60,6 +60,10 @@ const TransactionRecordSchema = new Schema({
   amountReceivable: { type: Number, min: 0, default: 0 },
   netAmount: { type: Number, min: 0, default: 0 },
   assignmentClosedByBilling: { type: Boolean, default: false },
+  serviceAmount: { type: Number, min: 0, default: 0 },
+  billingProofPath: { type: String, trim: true, default: "" },
+  voucherProofPath: { type: String, trim: true, default: "" },
+  travelDetails: { type: [{ name: { type: String, trim: true, default: "" }, fromLocation: { type: String, trim: true, default: "" }, toLocation: { type: String, trim: true, default: "" }, purpose: { type: String, trim: true, default: "" }, mode: { type: String, trim: true, default: "" }, client: { type: Schema.Types.ObjectId, ref: "Client", default: null }, task: { type: String, trim: true, default: "" } }], default: [] },
   // Expense voucher header and accounting line details
   voucherYear: { type: Number, default: null, index: true },
   voucherNumber: { type: Number, default: null },

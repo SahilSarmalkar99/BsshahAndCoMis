@@ -11,6 +11,7 @@ function publicUser(user) {
     email: user.email,
     role: user.role,
     userCategory: user.userCategory || (user.role === "PARTNER" ? "PROFESSIONAL_TEAM" : "DEPARTMENT"),
+    roles: Array.isArray(user.roles) && user.roles.length ? user.roles : (user.role === "PARTNER" ? ["PARTNER"] : user.role === "ADMIN" ? ["SYSTEM_ADMIN"] : []),
     employeeId: user.employeeId || null,
     permissions: user.role === "ADMIN"
       ? ALL_MODULES.map((m) => ({ module: m.key, actions: ACTIONS }))
@@ -54,7 +55,7 @@ exports.listUsers = async (req, res) => {
 };
 
 exports.createUser = async (req, res) => {
-  const { name, email, password, permissions = [], role = "EMPLOYEE", userCategory = "DEPARTMENT", employeeId = null } = req.body;
+  const { name, email, password, permissions = [], role = "EMPLOYEE", userCategory = "DEPARTMENT", roles = [], employeeId = null } = req.body;
   if (!name || !email || !password || String(password).length < 8) {
     return res.status(400).json({
       success: false,
@@ -63,6 +64,7 @@ exports.createUser = async (req, res) => {
   }
 
   if (!["EMPLOYEE", "PARTNER"].includes(role)) return res.status(400).json({ success: false, message: "Invalid account role" });
+  const normalizedRoles = validateRoles(roles, userCategory);
   const normalizedPermissions = validatePermissions(permissions);
   if (employeeId && !await Employee.exists({ _id: employeeId })) {
     return res.status(400).json({ success: false, message: "Selected Employee master record was not found." });
@@ -74,7 +76,7 @@ exports.createUser = async (req, res) => {
   const hash = await bcrypt.hash(password, 12);
   const user = await User.create({
     name: String(name).trim(), email: normalizedEmail,
-    password: hash, role, userCategory: ["HR_ADMIN","PROFESSIONAL_TEAM","DEPARTMENT"].includes(userCategory) ? userCategory : "DEPARTMENT", employeeId: employeeId || null, permissions: normalizedPermissions
+    password: hash, role: normalizedRoles.includes("PARTNER") ? "PARTNER" : "EMPLOYEE", userCategory: ["HR_ADMIN","PROFESSIONAL_TEAM","DEPARTMENT"].includes(userCategory) ? userCategory : "DEPARTMENT", roles: normalizedRoles, employeeId: employeeId || null, permissions: normalizedPermissions
   });
   res.status(201).json({ success: true, data: publicUser(user) });
 };
@@ -100,7 +102,17 @@ exports.updateEmployee = async (req, res) => {
     if (!name) return res.status(400).json({ success: false, message: "Name cannot be empty." });
     user.name = name;
   }
-  if (req.body.userCategory !== undefined) { if (!["HR_ADMIN","PROFESSIONAL_TEAM","DEPARTMENT"].includes(req.body.userCategory)) return res.status(400).json({success:false,message:"Invalid firm team."}); user.userCategory = req.body.userCategory; user.role = req.body.userCategory === "PROFESSIONAL_TEAM" ? "PARTNER" : "EMPLOYEE"; }
+  if (req.body.userCategory !== undefined) {
+    if (!["HR_ADMIN","PROFESSIONAL_TEAM","DEPARTMENT"].includes(req.body.userCategory)) return res.status(400).json({success:false,message:"Invalid firm team."});
+    user.userCategory = req.body.userCategory;
+  }
+  if (req.body.roles !== undefined) {
+    user.roles = validateRoles(req.body.roles, req.body.userCategory || user.userCategory);
+    user.role = user.roles.includes("PARTNER") ? "PARTNER" : "EMPLOYEE";
+  } else if (req.body.userCategory !== undefined) {
+    user.roles = validateRoles(user.roles || [], user.userCategory);
+    user.role = user.roles.includes("PARTNER") ? "PARTNER" : "EMPLOYEE";
+  }
   if (req.body.email !== undefined) {
     const email = String(req.body.email).toLowerCase().trim();
     if (!email) return res.status(400).json({ success: false, message: "Email cannot be empty." });
@@ -124,6 +136,28 @@ exports.updateEmployee = async (req, res) => {
   await user.save();
   res.json({ success: true, data: publicUser(user) });
 };
+
+const ROLE_OPTIONS = {
+  PROFESSIONAL_TEAM: ["PARTNER", "MANAGER", "SENIOR_MANAGER", "ASSISTANT_MANAGER", "EXECUTIVE", "ARTICLE_ASSISTANT"],
+  HR_ADMIN: ["HR_MANAGER", "HR_EXECUTIVE", "HR_ASSISTANT", "ADMIN_EXECUTIVE"],
+  DEPARTMENT: ["DEPARTMENT_MANAGER", "TEAM_LEAD", "EXECUTIVE", "STAFF"]
+};
+function validateRoles(roles, category) {
+  if (!Array.isArray(roles)) {
+    const error = new Error("Roles must be an array");
+    error.statusCode = 400;
+    throw error;
+  }
+  const allowed = new Set(ROLE_OPTIONS[category] || ROLE_OPTIONS.DEPARTMENT);
+  const normalized = [...new Set(roles.map(value => String(value).trim().toUpperCase()).filter(Boolean))];
+  const invalid = normalized.find(value => !allowed.has(value));
+  if (invalid) {
+    const error = new Error(`Role ${invalid} is not valid for ${category}`);
+    error.statusCode = 400;
+    throw error;
+  }
+  return normalized;
+}
 
 function validatePermissions(permissions) {
   if (!Array.isArray(permissions)) {
@@ -149,10 +183,32 @@ exports.permissionCatalog = async (req, res) => {
   res.json({ success: true, modules: ALL_MODULES, actions: ACTIONS });
 };
 
+
+exports.listAssignmentResponsibles = async (req, res) => {
+  const users = await User.find({
+    isActive: true,
+    $or: [
+      { roles: { $in: ["PARTNER", "MANAGER"] } },
+      { role: "PARTNER", roles: { $in: [[], null] } }
+    ]
+  }).select("name email role userCategory roles").sort({ name: 1 });
+
+  const data = users.map((user) => ({
+    id: user._id,
+    name: user.name,
+    email: user.email,
+    roles: Array.isArray(user.roles) && user.roles.length
+      ? user.roles
+      : (user.role === "PARTNER" ? ["PARTNER"] : [])
+  })).filter((user) => user.roles.includes("PARTNER") || user.roles.includes("MANAGER"));
+
+  res.json({ success: true, data });
+};
+
 exports.listPartners = async (req, res) => {
   const User = require("../models/User");
 const Employee = require("../master/models/employeeSchema");
-  const partners = await User.find({ $or:[{userCategory:"PROFESSIONAL_TEAM"},{userCategory:{$exists:false},role:"PARTNER"}], isActive: true }).select("name email").sort({ name: 1 });
+  const partners = await User.find({ $or:[{roles:"PARTNER"},{userCategory:"PROFESSIONAL_TEAM",role:"PARTNER"},{userCategory:{$exists:false},role:"PARTNER"}], isActive: true }).select("name email").sort({ name: 1 });
   res.json({ success: true, data: partners });
 };
 

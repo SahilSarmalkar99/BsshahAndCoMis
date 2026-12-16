@@ -21,7 +21,24 @@ const emptyForm = {
   name: "",
   email: "",
   password: "",
+  userCategory: "PROFESSIONAL_TEAM",
+  roles: [],
   permissions: [],
+};
+
+const ROLE_OPTIONS = {
+  PROFESSIONAL_TEAM: [
+    ["PARTNER", "Partner"], ["MANAGER", "Manager"], ["SENIOR_MANAGER", "Senior Manager"],
+    ["ASSISTANT_MANAGER", "Assistant Manager"], ["EXECUTIVE", "Executive"], ["ARTICLE_ASSISTANT", "Article Assistant"],
+  ],
+  HR_ADMIN: [
+    ["HR_MANAGER", "HR Manager"], ["HR_EXECUTIVE", "HR Executive"],
+    ["HR_ASSISTANT", "HR Assistant"], ["ADMIN_EXECUTIVE", "Admin Executive"],
+  ],
+  DEPARTMENT: [
+    ["DEPARTMENT_MANAGER", "Department Manager"], ["TEAM_LEAD", "Team Lead"],
+    ["EXECUTIVE", "Executive"], ["STAFF", "Staff"],
+  ],
 };
 
 export default function Employees() {
@@ -146,6 +163,8 @@ export default function Employees() {
       name: user.name,
       email: user.email,
       password: "",
+      userCategory: user.userCategory || (user.role === "PARTNER" ? "PROFESSIONAL_TEAM" : "DEPARTMENT"),
+      roles: user.roles?.length ? user.roles : (user.role === "PARTNER" ? ["PARTNER"] : []),
       permissions: user.permissions || [],
     });
 
@@ -176,6 +195,8 @@ export default function Employees() {
           {
             name: form.name.trim(),
             email: form.email.trim(),
+            userCategory: form.userCategory,
+            roles: form.roles,
             ...(form.password
               ? { password: form.password }
               : {}),
@@ -379,13 +400,14 @@ export default function Employees() {
 
                   {/* ROLE */}
                   <td>
-                    <span
-                      className={`role-tag ${
-                        u.role === "ADMIN" ? "admin" : ""
-                      }`}
-                    >
-                      {u.role}
-                    </span>
+                    <div className="flex flex-wrap gap-1">
+                      <span className={`role-tag ${u.role === "ADMIN" ? "admin" : ""}`}>
+                        {u.role === "ADMIN" ? "SYSTEM ADMIN" : (u.userCategory === "PROFESSIONAL_TEAM" ? "PROFESSIONAL TEAM" : u.userCategory === "HR_ADMIN" ? "HRD" : "DEPARTMENT")}
+                      </span>
+                      {(u.roles || (u.role === "PARTNER" ? ["PARTNER"] : [])).map((role) => (
+                        <span className="role-tag" key={role}>{role.replaceAll("_", " ")}</span>
+                      ))}
+                    </div>
                   </td>
 
                   {/* ACCESS SECTIONS */}
@@ -578,6 +600,47 @@ export default function Employees() {
                       required={!editing}
                       placeholder="At least 8 characters"
                     />
+                  </div>
+
+                  <div className="form-field">
+                    <label>Team / User category</label>
+                    <select
+                      value={form.userCategory}
+                      onChange={(e) => setForm({ ...form, userCategory: e.target.value, roles: [] })}
+                      required
+                    >
+                      <option value="PROFESSIONAL_TEAM">Professional Team</option>
+                      <option value="HR_ADMIN">HRD</option>
+                      <option value="DEPARTMENT">Department</option>
+                    </select>
+                  </div>
+
+                  <div className="form-field full">
+                    <label>Assign role(s)</label>
+                    <p className="text-xs text-slate-500">Select one or more roles. Multiple roles can be assigned to the same user.</p>
+                    <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                      {(ROLE_OPTIONS[form.userCategory] || []).map(([value, label]) => {
+                        const checked = form.roles.includes(value);
+                        return (
+                          <label key={value} className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm transition ${checked ? "border-indigo-400 bg-indigo-50 text-indigo-800" : "border-slate-200 bg-white hover:bg-slate-50"}`}>
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(e) => setForm(current => ({
+                                ...current,
+                                roles: e.target.checked
+                                  ? [...new Set([...current.roles, value])]
+                                  : current.roles.filter(role => role !== value)
+                              }))}
+                            />
+                            <span>{label}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                    {form.roles.length > 0 && (
+                      <div className="mt-2 text-xs text-slate-600">{form.roles.length} role(s) selected</div>
+                    )}
                   </div>
 
                 </div>

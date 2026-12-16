@@ -28,6 +28,7 @@ const ClientSchema = new Schema({
   panNo: { type: String, trim: true, uppercase: true, default: "", index: true },
   dateOfBirth: { type: Date, default: null },
   dateOfIncorporation: { type: Date, default: null },
+  documentProofPath: { type: String, trim: true, default: "" },
   contactPersons: { type: [ContactPersonSchema], default: [] },
   remarks: { type: String, trim: true, default: "" }
 }, baseOptions);
