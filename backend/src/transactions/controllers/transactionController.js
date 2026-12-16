@@ -72,7 +72,7 @@ exports.list = asyncHandler(async (req, res) => {
   const pageNumber = Math.max(parseInt(page, 10) || 1, 1);
   const pageSize = Math.min(Math.max(parseInt(limit, 10) || 100, 1), 200);
   const [data, total] = await Promise.all([
-    TransactionRecord.find(query).populate("client", "name contactPersons panNo gstNo address state").populate("client.state", "name").populate("employee", "name").populate("thirdParty", "name supplierCode").populate("voucherLines.accountHead", "name code").populate("voucherLines.customer", "name").populate("travelDetails.client", "name").populate("voucherApprovedBy", "name").populate("assignmentClass", "name").populate("assignment", "referenceNo title assignmentType assessmentYear").populate("billingLines.employee", "name").populate("assignmentStatusHistory.changedBy", "name email").sort({ createdAt: -1 }).skip((pageNumber - 1) * pageSize).limit(pageSize),
+    TransactionRecord.find(query).populate({path:"client",select:"name contactPersons panNo gstNo address state clientType",populate:[{path:"state",select:"name"},{path:"clientType",select:"name"}]}).populate("client.state", "name").populate("employee", "name").populate("thirdParty", "name supplierCode").populate("voucherLines.accountHead", "name code").populate("voucherLines.customer", "name").populate("travelDetails.client", "name").populate("voucherApprovedBy", "name").populate("assignmentClass", "name").populate("assignment", "referenceNo title assignmentType assessmentYear").populate("billingLines.employee", "name").populate("assignmentStatusHistory.changedBy", "name email").sort({ createdAt: -1 }).skip((pageNumber - 1) * pageSize).limit(pageSize),
     TransactionRecord.countDocuments(query)
   ]);
   res.json({ success: true, data, pagination: { page: pageNumber, limit: pageSize, total, pages: Math.ceil(total / pageSize) } });
@@ -268,7 +268,7 @@ exports.reviewExpenseVoucher = asyncHandler(async (req, res) => {
 });
 
 exports.billingSources = asyncHandler(async(req,res)=>{
-  const assignments = await TransactionRecord.find({ transactionType:{ $in:["assignment-registration","assignment-closing-opening"] }, status:{ $in:["APPROVED","OPEN","ASSIGNED","CLOSED"] } }).populate({path:"client",select:"name state clientType",populate:{path:"clientType",select:"name"}}).populate("assignmentClass","name").sort({createdAt:-1});
+  const assignments = await TransactionRecord.find({ transactionType:{ $in:["assignment-registration","assignment-closing-opening"] }, status:{ $in:["APPROVED","OPEN","ASSIGNED","CLOSED"] } }).populate({path:"client",select:"name address panNo gstNo state clientType",populate:[{path:"state",select:"name"},{path:"clientType",select:"name"}]}).populate("responsiblePartner","name").populate("assignmentClass","name").sort({createdAt:-1});
   const timeSheets = await DailyTimeSheet.find({status:"APPROVED"}).populate("employee","name").sort({workDate:1});
   const expenses = await TransactionRecord.find({transactionType:"expense-voucher",status:"APPROVED",assignment:{$ne:null}}).populate("assignment","referenceNo").sort({transactionDate:1});
   res.json({success:true,data:{assignments,timeSheets,expenses}});

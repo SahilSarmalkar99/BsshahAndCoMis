@@ -2892,3 +2892,16 @@ input[type="date"]:focus,input[type="datetime-local"]:focus,input[type="month"]:
 .client-pdf-footer .primary-button:disabled{opacity:.5;cursor:not-allowed}
 .client-pdf-privacy{margin:11px 2px;color:#98a2b3;font-size:11px;line-height:1.5}
 @media(max-width:720px){.client-pdf-panel{padding:14px}.client-pdf-list-head{display:none}.client-pdf-row{grid-template-columns:minmax(0,1fr) auto;gap:9px;padding:12px}.client-pdf-row>div:nth-child(2){grid-column:1;grid-row:2}.client-pdf-row>div:nth-child(3){display:none}.client-pdf-row .client-pdf-actions{grid-column:2;grid-row:1/3}.client-pdf-footer{align-items:stretch;flex-direction:column}.client-pdf-footer .primary-button{justify-content:center}.client-pdf-panel-head{align-items:center}}
+
+
+/* Billing custom export column selector */
+.billing-export-modal{width:min(760px,calc(100vw - 32px));max-height:min(88vh,850px);overflow:auto}
+.billing-export-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 20px;border-bottom:1px solid #edf0f4;color:#667085;font-size:12px}
+.billing-export-toolbar>div{display:flex;gap:8px}
+.billing-export-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;padding:18px 20px;max-height:48vh;overflow:auto}
+.billing-export-field{display:flex;align-items:center;gap:9px;min-width:0;padding:10px 11px;border:1px solid #e4e8ef;border-radius:9px;background:#fff;color:#475467;font-size:12px;font-weight:600;cursor:pointer;transition:background .15s,border-color .15s}
+.billing-export-field:hover{border-color:#b8a9d5;background:#faf9fd}
+.billing-export-field.selected{border-color:#b7a8d3;background:#f7f4fb;color:#514078}
+.billing-export-field input{width:15px;height:15px;accent-color:#69539a;flex:0 0 auto}
+.billing-export-modal .modal-footer{position:sticky;bottom:0;background:#fff;border-top:1px solid #edf0f4;padding:14px 20px}
+@media(max-width:620px){.billing-export-fields{grid-template-columns:repeat(2,minmax(0,1fr));padding:14px}.billing-export-toolbar{align-items:flex-start;flex-direction:column}.billing-export-modal .modal-footer{padding:12px 14px}}
