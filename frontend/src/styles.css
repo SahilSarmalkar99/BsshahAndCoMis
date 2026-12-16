@@ -3037,3 +3037,313 @@ input[type="date"]:focus,input[type="datetime-local"]:focus,input[type="month"]:
     padding-bottom:max(11px,env(safe-area-inset-bottom))!important;
   }
 }
+
+
+/* Daily Time Sheet — clean, readable responsive layout */
+.timesheet-modal{
+  width:min(1240px,calc(100vw - 40px))!important;
+  max-width:1240px!important;
+  max-height:min(94vh,1000px)!important;
+  display:flex!important;
+  flex-direction:column!important;
+  overflow:hidden!important;
+  border:1px solid #e5e7eb!important;
+  border-radius:16px!important;
+  box-shadow:0 24px 70px rgba(15,23,42,.18)!important;
+  background:#fff!important;
+}
+.timesheet-modal>.modal-header{
+  flex:0 0 auto;
+  padding:22px 26px 18px!important;
+  border-bottom:1px solid #edf0f4!important;
+  background:#fff!important;
+}
+.timesheet-modal>.modal-header h2{font-size:24px!important;letter-spacing:-.035em!important;color:#172033!important;margin:4px 0 5px!important}
+.timesheet-modal>.modal-header p{font-size:13px!important;line-height:1.5!important;color:#667085!important;margin:0!important}
+.timesheet-modal>form{
+  min-height:0!important;
+  overflow-y:auto!important;
+  overflow-x:hidden!important;
+  padding:20px 26px 0!important;
+  display:flex!important;
+  flex-direction:column!important;
+  gap:18px!important;
+}
+.timesheet-form-meta{
+  background:#f8fafc!important;
+  border:1px solid #e8edf3!important;
+  border-radius:12px!important;
+  padding:16px!important;
+  gap:16px!important;
+  margin:0!important;
+}
+.timesheet-form-meta label{
+  color:#344054!important;
+  font-size:12px!important;
+  font-weight:650!important;
+  gap:7px!important;
+}
+.timesheet-form-meta input,.timesheet-form-meta select{
+  min-height:42px!important;
+  border:1px solid #d0d5dd!important;
+  border-radius:8px!important;
+  padding:9px 11px!important;
+  background:#fff!important;
+  color:#101828!important;
+  font-size:13px!important;
+  width:100%!important;
+}
+.timesheet-form-meta input:focus,.timesheet-form-meta select:focus,
+.timesheet-edit-row input:focus,.timesheet-edit-row select:focus,.timesheet-edit-row textarea:focus{
+  outline:0!important;border-color:#8b5cf6!important;box-shadow:0 0 0 3px rgba(139,92,246,.12)!important;
+}
+.timesheet-entry-heading{
+  margin:0!important;
+  padding:0 0 13px!important;
+  border-bottom:1px solid #edf0f4!important;
+  gap:14px!important;
+}
+.timesheet-entry-heading h3{font-size:17px!important;font-weight:700!important;color:#101828!important}
+.timesheet-entry-help{font-size:12px!important;color:#667085!important;margin:5px 0 0!important;line-height:1.5!important}
+.timesheet-edit-rows{gap:14px!important}
+.timesheet-edit-row{
+  grid-template-columns:repeat(12,minmax(0,1fr))!important;
+  gap:14px!important;
+  align-items:end!important;
+  padding:18px!important;
+  border:1px solid #e4e7ec!important;
+  border-radius:12px!important;
+  background:#fff!important;
+  box-shadow:0 2px 8px rgba(16,24,40,.035)!important;
+}
+.timesheet-edit-row>.form-field:nth-child(1),
+.timesheet-edit-row>.form-field:nth-child(2),
+.timesheet-edit-row>.form-field:nth-child(3){grid-column:span 2}
+.timesheet-edit-row>.work-detail-field{grid-column:span 12}
+.timesheet-edit-row>.form-field:nth-of-type(5),
+.timesheet-edit-row>.form-field:nth-of-type(6){grid-column:span 3}
+.timesheet-edit-row>.form-field:nth-of-type(7),
+.timesheet-edit-row>.form-field:nth-of-type(8){grid-column:span 3}
+.timesheet-edit-row>.form-field:nth-of-type(9){grid-column:span 3}
+.timesheet-edit-row .form-field{gap:7px!important}
+.timesheet-edit-row .form-field label{font-size:12px!important;font-weight:650!important;color:#344054!important}
+.timesheet-edit-row input,.timesheet-edit-row select,.timesheet-edit-row textarea{
+  min-height:42px!important;
+  border:1px solid #d0d5dd!important;
+  border-radius:8px!important;
+  padding:9px 11px!important;
+  font-size:13px!important;
+  background:#fff!important;
+}
+.timesheet-edit-row textarea{min-height:76px!important;resize:vertical!important;line-height:1.5!important}
+.timesheet-edit-row .timesheet-hours-readonly{background:#f8fafc!important;font-weight:650!important;color:#344054!important}
+.timesheet-toggle,.timesheet-billing-toggle{min-height:42px!important;border-radius:9px!important}
+.timesheet-row-remove{grid-column:span 1;justify-self:end}
+.timesheet-live-totals{
+  display:grid!important;
+  grid-template-columns:repeat(3,minmax(0,1fr))!important;
+  gap:12px!important;
+  margin:0 0 18px!important;
+}
+.timesheet-live-totals>div{
+  min-width:0!important;
+  padding:14px 16px!important;
+  border:1px solid #e4e7ec!important;
+  border-radius:11px!important;
+  background:#f8fafc!important;
+}
+.timesheet-live-totals span{font-size:12px!important;color:#667085!important;font-weight:550!important}
+.timesheet-live-totals strong{font-size:21px!important;color:#101828!important;margin-top:6px!important}
+.timesheet-live-totals em{font-size:11px!important;color:#667085!important;font-style:normal!important}
+.timesheet-modal .modal-footer{
+  position:sticky!important;
+  bottom:0!important;
+  z-index:3!important;
+  flex:0 0 auto!important;
+  display:flex!important;
+  justify-content:flex-end!important;
+  gap:10px!important;
+  margin:0 -26px!important;
+  padding:14px 26px max(14px,env(safe-area-inset-bottom))!important;
+  background:rgba(255,255,255,.97)!important;
+  border-top:1px solid #e4e7ec!important;
+  box-shadow:0 -5px 16px rgba(16,24,40,.045)!important;
+  backdrop-filter:blur(10px)!important;
+}
+@media(max-width:900px){
+  .timesheet-edit-row{grid-template-columns:repeat(6,minmax(0,1fr))!important}
+  .timesheet-edit-row>.form-field:nth-child(1),
+  .timesheet-edit-row>.form-field:nth-child(2),
+  .timesheet-edit-row>.form-field:nth-child(3){grid-column:span 2}
+  .timesheet-edit-row>.work-detail-field{grid-column:span 6}
+  .timesheet-edit-row>.form-field:nth-of-type(n+5){grid-column:span 3}
+}
+@media(max-width:640px){
+  .timesheet-modal{width:calc(100vw - 16px)!important;max-height:calc(100dvh - 16px)!important;border-radius:12px!important}
+  .timesheet-modal>.modal-header{padding:16px!important}
+  .timesheet-modal>.modal-header h2{font-size:20px!important}
+  .timesheet-modal>form{padding:14px 14px 0!important;gap:14px!important}
+  .timesheet-form-meta{grid-template-columns:1fr!important;padding:12px!important;gap:12px!important}
+  .timesheet-entry-heading{align-items:flex-start!important}
+  .timesheet-entry-heading .secondary-button{white-space:nowrap!important;padding:9px 11px!important}
+  .timesheet-edit-row{grid-template-columns:repeat(2,minmax(0,1fr))!important;padding:13px!important;gap:12px!important}
+  .timesheet-edit-row>.form-field:nth-child(1),
+  .timesheet-edit-row>.form-field:nth-child(2),
+  .timesheet-edit-row>.form-field:nth-child(3){grid-column:span 1}
+  .timesheet-edit-row>.work-detail-field{grid-column:span 2!important}
+  .timesheet-edit-row>.form-field:nth-of-type(n+5){grid-column:span 2!important}
+  .timesheet-row-remove{grid-column:span 2;justify-self:end}
+  .timesheet-live-totals{grid-template-columns:1fr!important;gap:8px!important}
+  .timesheet-live-totals>div{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 13px!important}
+  .timesheet-live-totals strong{font-size:17px!important;margin:0!important}
+  .timesheet-modal .modal-footer{margin:0 -14px!important;padding:11px 14px max(11px,env(safe-area-inset-bottom))!important}
+  .timesheet-modal .modal-footer button{flex:1;justify-content:center}
+}
+
+
+/* Daily time sheet compact form refinement */
+.timesheet-modal{width:min(1160px,calc(100vw - 48px))!important;max-width:1160px!important}
+.timesheet-modal>.modal-header{padding:18px 22px 14px!important}
+.timesheet-modal>.modal-header .form-kicker{font-size:10px!important;letter-spacing:.12em!important;font-weight:750!important}
+.timesheet-modal>.modal-header h2{font-size:21px!important;line-height:1.2!important;margin:4px 0!important}
+.timesheet-modal>.modal-header p{font-size:12px!important;line-height:1.45!important}
+.timesheet-modal>form{padding:16px 22px 0!important;gap:14px!important}
+.timesheet-form-meta{grid-template-columns:repeat(3,minmax(0,1fr))!important;padding:12px 14px!important;gap:12px!important}
+.timesheet-form-meta label,.timesheet-edit-row .form-field label{font-size:11px!important;line-height:1.35!important;font-weight:650!important;gap:5px!important}
+.timesheet-form-meta input,.timesheet-form-meta select{min-height:37px!important;padding:7px 9px!important;font-size:12px!important}
+.timesheet-entry-heading{padding-bottom:10px!important}
+.timesheet-entry-heading h3{font-size:15px!important}
+.timesheet-entry-help{font-size:11px!important;line-height:1.4!important;margin-top:3px!important}
+.timesheet-entry-heading button{font-size:12px!important;padding:8px 12px!important;min-height:34px!important}
+.timesheet-edit-row{
+ display:grid!important;grid-template-columns:repeat(12,minmax(0,1fr))!important;
+ gap:10px!important;padding:14px!important;border-radius:10px!important;
+}
+.timesheet-edit-row .ts-from{grid-column:span 2!important}
+.timesheet-edit-row .ts-to{grid-column:span 2!important}
+.timesheet-edit-row .ts-hours{grid-column:span 2!important}
+.timesheet-edit-row .ts-work{grid-column:span 5!important}
+.timesheet-edit-row .ts-remove{grid-column:span 1!important;align-self:end!important}
+.timesheet-edit-row .ts-assignment-required{grid-column:span 2!important}
+.timesheet-edit-row .ts-assignment{grid-column:span 3!important}
+.timesheet-edit-row .ts-client{grid-column:span 2!important}
+.timesheet-edit-row .ts-financial-year{grid-column:span 2!important}
+.timesheet-edit-row .ts-assessment-year{grid-column:span 2!important}
+.timesheet-edit-row .ts-billing-type{grid-column:span 3!important}
+.timesheet-edit-row .form-field{gap:5px!important;min-width:0!important}
+.timesheet-edit-row input,.timesheet-edit-row select,.timesheet-edit-row textarea{
+ min-height:38px!important;height:38px!important;padding:7px 9px!important;
+ border-radius:7px!important;font-size:12px!important;line-height:1.35!important;
+}
+.timesheet-edit-row textarea{height:58px!important;min-height:58px!important;resize:vertical!important}
+.timesheet-edit-row input::placeholder,.timesheet-edit-row textarea::placeholder{font-size:11px!important}
+.timesheet-edit-row .field-hint,.timesheet-edit-row small{font-size:10px!important;line-height:1.35!important;margin-top:3px!important}
+.timesheet-edit-row .timesheet-toggle,.timesheet-edit-row .timesheet-billing-toggle{min-height:38px!important;height:38px!important}
+.timesheet-edit-row .timesheet-toggle button,.timesheet-edit-row .timesheet-billing-toggle button{font-size:11px!important;padding:6px 9px!important}
+.timesheet-row-remove .icon-button{width:36px!important;height:36px!important;min-width:36px!important}
+.timesheet-live-totals{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:10px!important;margin:0 0 14px!important}
+.timesheet-live-totals>div{padding:10px 13px!important;border-radius:9px!important}
+.timesheet-live-totals span{font-size:10px!important}
+.timesheet-live-totals strong{font-size:17px!important;margin-top:3px!important}
+.timesheet-live-totals em{font-size:10px!important}
+.timesheet-modal .modal-footer{margin:0 -22px!important;padding:10px 22px max(10px,env(safe-area-inset-bottom))!important}
+.timesheet-modal .modal-footer button{min-height:36px!important;padding:8px 14px!important;font-size:12px!important}
+@media(max-width:900px){
+ .timesheet-modal{width:calc(100vw - 28px)!important}
+ .timesheet-edit-row{grid-template-columns:repeat(6,minmax(0,1fr))!important}
+ .timesheet-edit-row .ts-from,.timesheet-edit-row .ts-to,.timesheet-edit-row .ts-hours{grid-column:span 2!important}
+ .timesheet-edit-row .ts-work{grid-column:span 5!important}
+ .timesheet-edit-row .ts-remove{grid-column:span 1!important}
+ .timesheet-edit-row .ts-assignment-required{grid-column:span 2!important}
+ .timesheet-edit-row .ts-assignment{grid-column:span 4!important}
+ .timesheet-edit-row .ts-client,.timesheet-edit-row .ts-financial-year,.timesheet-edit-row .ts-assessment-year{grid-column:span 3!important}
+ .timesheet-edit-row .ts-billing-type{grid-column:span 3!important}
+}
+@media(max-width:640px){
+ .timesheet-modal{width:calc(100vw - 12px)!important;max-height:calc(100dvh - 12px)!important}
+ .timesheet-modal>.modal-header{padding:14px!important}
+ .timesheet-modal>.modal-header h2{font-size:19px!important}
+ .timesheet-modal>.modal-header p{font-size:11px!important}
+ .timesheet-modal>form{padding:12px 12px 0!important;gap:12px!important}
+ .timesheet-form-meta{grid-template-columns:1fr!important;padding:10px!important;gap:9px!important}
+ .timesheet-edit-row{grid-template-columns:repeat(2,minmax(0,1fr))!important;padding:11px!important;gap:9px!important}
+ .timesheet-edit-row .ts-from,.timesheet-edit-row .ts-to,.timesheet-edit-row .ts-hours{grid-column:span 1!important}
+ .timesheet-edit-row .ts-work{grid-column:span 2!important}
+ .timesheet-edit-row .ts-remove{grid-column:span 2!important;justify-self:end!important}
+ .timesheet-edit-row .ts-assignment-required,.timesheet-edit-row .ts-assignment,.timesheet-edit-row .ts-client,.timesheet-edit-row .ts-financial-year,.timesheet-edit-row .ts-assessment-year,.timesheet-edit-row .ts-billing-type{grid-column:span 2!important}
+ .timesheet-live-totals{grid-template-columns:1fr!important}
+ .timesheet-modal .modal-footer{margin:0 -12px!important;padding:9px 12px max(9px,env(safe-area-inset-bottom))!important}
+}
+
+
+/* Billing PDF generation */
+.billing-pdf-page{display:flex;flex-direction:column;gap:18px;max-width:1500px;margin:0 auto;color:#172033}
+.billing-pdf-header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+.billing-pdf-header>div>span{font-size:11px;font-weight:750;letter-spacing:.1em;color:#8a5a37}
+.billing-pdf-header h1{font-size:25px;letter-spacing:-.035em;margin:5px 0;color:#172033}
+.billing-pdf-header p,.billing-pdf-list-head p{font-size:13px;color:#667085;margin:0}
+.billing-pdf-filters{display:grid;grid-template-columns:180px 180px minmax(220px,1fr) auto;gap:12px;align-items:end;padding:16px;background:#fff;border:1px solid #e4e7ec;border-radius:12px}
+.billing-pdf-filters label,.billing-pdf-sign-grid label{display:grid;gap:6px;font-size:12px;font-weight:650;color:#344054}
+.billing-pdf-filters input,.billing-pdf-sign-grid input:not([type=range]):not([type=file]){width:100%;height:40px;border:1px solid #d0d5dd;border-radius:8px;padding:8px 10px;font:inherit}
+.billing-pdf-list,.billing-pdf-sign{background:#fff;border:1px solid #e4e7ec;border-radius:12px;padding:17px}
+.billing-pdf-list-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+.billing-pdf-list-head h2{font-size:16px;margin:0 0 4px;color:#101828}
+.billing-pdf-count{font-size:12px;font-weight:700;background:#f2f4f7;border-radius:20px;padding:7px 10px}
+.billing-pdf-table-wrap{overflow:auto;border:1px solid #eaecf0;border-radius:9px}
+.billing-pdf-table-wrap table{width:100%;min-width:780px;border-collapse:collapse}
+.billing-pdf-table-wrap th,.billing-pdf-table-wrap td{padding:11px 12px;text-align:left;border-bottom:1px solid #eaecf0;font-size:12px;white-space:nowrap}
+.billing-pdf-table-wrap th{font-size:10px;letter-spacing:.06em;text-transform:uppercase;background:#f8fafc;color:#667085}
+.billing-pdf-table-wrap tr:last-child td{border-bottom:0}
+.billing-pdf-empty{padding:34px 12px;text-align:center;color:#667085;font-size:13px}
+.billing-pdf-mode{display:flex;gap:18px;flex-wrap:wrap;margin:4px 0 16px}
+.billing-pdf-mode label{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:650;color:#344054}
+.billing-pdf-sign-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:15px;background:#f8fafc;border:1px solid #eaecf0;border-radius:10px}
+.billing-pdf-sign-grid input[type=file]{font-size:12px}
+.billing-pdf-sign-grid small,.billing-pdf-dsc-note small{color:#667085;font-size:11px}
+.billing-pdf-dsc-note{display:flex;align-items:flex-start;gap:12px;padding:15px;background:#fffaeb;border:1px solid #fedf89;border-radius:10px;color:#854a0e;font-size:13px}
+.billing-pdf-dsc-note p{font-size:12px;line-height:1.6;margin:6px 0 12px}
+.billing-pdf-dsc-note label{display:grid;gap:6px;font-weight:650}
+.billing-pdf-dsc-note input{font-size:12px}
+.billing-pdf-actions{position:sticky;bottom:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 16px;background:rgba(255,255,255,.97);border:1px solid #e4e7ec;border-radius:12px;box-shadow:0 -5px 20px rgba(16,24,40,.06);z-index:5}
+.billing-pdf-actions>span{font-size:12px;color:#667085}
+@media(max-width:760px){.billing-pdf-header{align-items:center}.billing-pdf-header h1{font-size:21px}.billing-pdf-filters{grid-template-columns:1fr 1fr}.billing-pdf-filters .billing-pdf-search{grid-column:1/-1}.billing-pdf-sign-grid{grid-template-columns:1fr}.billing-pdf-actions{align-items:stretch;flex-direction:column}.billing-pdf-actions button{width:100%;justify-content:center}}
+
+
+/* DSE visual placement editor */
+.dse-editor{display:grid;gap:14px}
+.dse-upload-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.dse-upload-control{display:inline-flex;align-items:center;gap:9px;padding:10px 13px;border:1px dashed #98a2b3;border-radius:9px;background:#f8fafc;color:#344054;font-size:12px;font-weight:650;cursor:pointer;max-width:100%}
+.dse-upload-control input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.dse-help{font-size:11px;color:#667085}
+.dse-editor-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(260px,.85fr);gap:16px;align-items:start}
+.dse-preview-column,.dse-controls{min-width:0}
+.dse-preview-heading{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:9px;font-size:12px;color:#344054}
+.dse-preview-heading span{color:#667085;font-weight:400}
+.dse-paper{position:relative;width:min(100%,420px);aspect-ratio:595/842;margin:0 auto;padding:6.5% 7%;background:#fff;border:1px solid #d0d5dd;border-radius:3px;box-shadow:0 5px 20px rgba(16,24,40,.10);overflow:hidden;touch-action:none;user-select:none;color:#202939}
+.dse-paper-brand{font-size:clamp(9px,2.3vw,15px);font-weight:800;letter-spacing:.03em;color:#40356b}
+.dse-paper-sub{font-size:clamp(5px,1.3vw,8px);color:#667085;margin-top:2px}
+.dse-paper-rule{height:1px;background:#aeb5c0;margin:3.5% 0}
+.dse-paper-title{text-align:center;font-weight:800;letter-spacing:.2em;font-size:clamp(7px,1.7vw,11px);margin:4% 0}
+.dse-paper-lines{display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:clamp(5px,1.25vw,8px);color:#475467}
+.dse-paper-table{display:grid;grid-template-columns:1fr auto;gap:0;margin-top:7%;font-size:clamp(5px,1.25vw,8px)}
+.dse-paper-table>*{padding:5px 6px;border-bottom:1px solid #e4e7ec}
+.dse-paper-table>b{background:#f2f4f7}
+.dse-paper-sign-zone{position:absolute;left:7%;right:7%;bottom:4.8%;height:9%;border-top:1px solid #d0d5dd;padding-top:2%;display:flex;flex-direction:column;align-items:flex-end;justify-content:space-between;font-size:clamp(5px,1.25vw,8px)}
+.dse-paper-sign-zone>span{font-weight:650}
+.dse-paper-sign-zone>b{font-weight:700}
+.dse-sign-drop{position:absolute;z-index:2;min-width:35px;min-height:16px;max-height:70px;aspect-ratio:auto;border:1px dashed #7f56d9;border-radius:4px;background:rgba(245,243,255,.78);display:flex;align-items:center;justify-content:center;cursor:move;touch-action:none;overflow:hidden}
+.dse-sign-drop img{display:block;width:100%;height:auto;max-height:70px;object-fit:contain;pointer-events:none}
+.dse-sign-drop>span{font-size:6px;color:#6941c6;text-align:center;padding:3px}
+.dse-preview-note{font-size:10px;color:#667085;margin:8px 0 0;line-height:1.45}
+.dse-controls{display:grid;gap:15px;padding:14px;background:#f8fafc;border:1px solid #eaecf0;border-radius:10px}
+.dse-controls>div>b{font-size:12px;color:#344054}
+.dse-controls p{font-size:11px;color:#667085;line-height:1.5;margin:5px 0 9px}
+.dse-presets{display:flex;flex-wrap:wrap;gap:7px}
+.dse-presets button{border:1px solid #d0d5dd;background:#fff;color:#344054;border-radius:7px;padding:7px 9px;font-size:11px;cursor:pointer}
+.dse-presets button:hover{border-color:#8b5cf6;background:#f5f3ff}
+.dse-size-control label{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:#344054}
+.dse-size-control input{width:100%;margin:10px 0 4px}
+.dse-size-control small{font-size:10px;color:#667085;line-height:1.45}
+.dse-selected-info{display:flex;gap:8px;align-items:flex-start;padding:10px;background:#eef4ff;border:1px solid #c7d7fe;border-radius:8px;color:#344054;font-size:11px;line-height:1.45}
+.dse-selected-info svg{flex:0 0 auto;color:#3538cd}
+@media(max-width:800px){.dse-editor-grid{grid-template-columns:1fr}.dse-paper{width:min(100%,340px)}.dse-preview-heading{align-items:flex-start;flex-direction:column}}

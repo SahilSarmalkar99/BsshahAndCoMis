@@ -6,6 +6,7 @@ import DailyTimeSheetPage from "./DailyTimeSheetPage";
 import ExpenseVoucherPage from "./ExpenseVoucherPage";
 import BillingPage from "./BillingPage";
 import ClientPdfPackPage from "./ClientPdfPackPage";
+import BillingPdfGenerationPage from "./BillingPdfGenerationPage";
 
 const workflowKeys = new Set([
   "assignment-approval",
@@ -23,5 +24,6 @@ export default function TransactionRoute() {
   if (["expense-voucher", "expense-voucher-approval"].includes(moduleKey)) return <ExpenseVoucherPage />;
   if (moduleKey === "billing") return <BillingPage />;
   if (moduleKey === "client-pdf-pack") return <ClientPdfPackPage />;
+  if (moduleKey === "billing-pdf-generation") return <BillingPdfGenerationPage />;
   return workflowKeys.has(moduleKey) ? <WorkflowPage /> : <TransactionsPage />;
 }

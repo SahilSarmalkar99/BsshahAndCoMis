@@ -76,7 +76,7 @@ export function visibleModules(user) {
 export function visibleTransactions(user) {
   const items = TRANSACTION_MODULES.filter((module) => can(user, module.key, "read"));
   // Client PDF Pack is a billing workflow, not a general transaction module.
-  if (can(user, "billing", "read")) items.push({ key: "client-pdf-pack", label: "Client PDF Pack", group: "Finance" });
+  if (can(user, "billing", "read")) { items.push({ key: "client-pdf-pack", label: "Client PDF Pack", group: "Finance" }); items.push({ key: "billing-pdf-generation", label: "Billing PDF Generation", group: "Finance" }); }
   return items;
 }
 
