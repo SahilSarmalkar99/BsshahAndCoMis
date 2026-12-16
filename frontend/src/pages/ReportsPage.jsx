@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import LoadingSpinner from "../components/LoadingSpinner";
 import { useParams } from "react-router-dom";
 import { Download, RefreshCw, Search, CalendarDays, FileSpreadsheet, AlertCircle } from "lucide-react";
 import api from "../services/api";
+import PaginatedTable from "../components/PaginatedTable";
 
 const currency = value => Number(value || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const dateLabel = value => {
@@ -123,10 +125,10 @@ export default function ReportsPage() {
     </div>
 
     <div className="reports-table-wrap">
-      {loading ? <div className="reports-empty"><FileSpreadsheet size={25}/><strong>Loading report…</strong><span>Retrieving records from the MIS database.</span></div>
+      {loading ? <div className="reports-empty"><LoadingSpinner size="lg" label="Loading report…"/><span>Retrieving records from the MIS database.</span></div>
       : !report ? <div className="reports-empty"><AlertCircle size={25}/><strong>Report could not be loaded</strong><span>Check your access permissions or try refreshing.</span></div>
       : !rows.length ? <div className="reports-empty"><FileSpreadsheet size={25}/><strong>No records found</strong><span>Try changing the date range or filters.</span></div>
-      : <div className="reports-table-scroll"><table className="reports-table">
+      : <PaginatedTable className="reports-table" scrollMaxHeight="min(56vh, 560px)">
         <thead><tr>{columns.map(column => <th key={column.key}>{column.label}</th>)}</tr></thead>
         <tbody>{rows.map((row, index) => <tr key={row._id || `${index}-${row.referenceNo || row.employee || row.client || ""}`}>
           {columns.map(column => <td key={column.key} className={["amount","netAmount","totalAmount","totalExpense","invoiceAmount","feeAmount","pocketExpense","ope","taxableAmount","outOfPocketExpense","tdsAmount","gst","sgst","cgst","igst","commonExpenses","allocatedToCustomer","cashAmount","chequeAmount","debit","credit","closing"].includes(column.key) ? "reports-number-cell" : ""}>
@@ -135,8 +137,7 @@ export default function ReportsPage() {
               row[column.key] === null || row[column.key] === undefined || row[column.key] === "" ? "—" : String(row[column.key])}
           </td>)}
         </tr>)}</tbody>
-      </table></div>}
-      {report && !loading && <div className="reports-table-footer"><span>Showing {rows.length} records</span><span>Export available as CSV for Excel</span></div>}
+      </PaginatedTable>}
     </div>
     {reportKey === "attendance-summary-employeewise" && <p className="reports-note"><AlertCircle size={14}/> This report counts days with submitted daily timesheets. It is not a biometric attendance register or leave-adjusted attendance calculation.</p>}
   </div>;

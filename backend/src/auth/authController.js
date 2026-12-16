@@ -67,9 +67,13 @@ exports.createUser = async (req, res) => {
   if (employeeId && !await Employee.exists({ _id: employeeId })) {
     return res.status(400).json({ success: false, message: "Selected Employee master record was not found." });
   }
+  const normalizedEmail = String(email).toLowerCase().trim();
+  if (await User.exists({ email: normalizedEmail })) {
+    return res.status(409).json({ success: false, message: "An account with this email address already exists." });
+  }
   const hash = await bcrypt.hash(password, 12);
   const user = await User.create({
-    name, email: String(email).toLowerCase().trim(),
+    name: String(name).trim(), email: normalizedEmail,
     password: hash, role, userCategory: ["HR_ADMIN","PROFESSIONAL_TEAM","DEPARTMENT"].includes(userCategory) ? userCategory : "DEPARTMENT", employeeId: employeeId || null, permissions: normalizedPermissions
   });
   res.status(201).json({ success: true, data: publicUser(user) });
@@ -91,9 +95,19 @@ exports.updateEmployee = async (req, res) => {
   if (!user) return res.status(404).json({ success: false, message: "Employee not found" });
   if (user.role === "ADMIN") return res.status(400).json({ success: false, message: "Cannot edit an admin here" });
 
-  if (req.body.name !== undefined) user.name = req.body.name;
+  if (req.body.name !== undefined) {
+    const name = String(req.body.name).trim();
+    if (!name) return res.status(400).json({ success: false, message: "Name cannot be empty." });
+    user.name = name;
+  }
   if (req.body.userCategory !== undefined) { if (!["HR_ADMIN","PROFESSIONAL_TEAM","DEPARTMENT"].includes(req.body.userCategory)) return res.status(400).json({success:false,message:"Invalid firm team."}); user.userCategory = req.body.userCategory; user.role = req.body.userCategory === "PROFESSIONAL_TEAM" ? "PARTNER" : "EMPLOYEE"; }
-  if (req.body.email !== undefined) user.email = String(req.body.email).toLowerCase().trim();
+  if (req.body.email !== undefined) {
+    const email = String(req.body.email).toLowerCase().trim();
+    if (!email) return res.status(400).json({ success: false, message: "Email cannot be empty." });
+    const duplicate = await User.exists({ email, _id: { $ne: user._id } });
+    if (duplicate) return res.status(409).json({ success: false, message: "Another account already uses this email address." });
+    user.email = email;
+  }
   if (req.body.employeeId !== undefined) {
     if (req.body.employeeId && !await Employee.exists({ _id: req.body.employeeId })) {
       return res.status(400).json({ success: false, message: "Selected Employee master record was not found." });
@@ -143,12 +157,31 @@ const Employee = require("../master/models/employeeSchema");
 };
 
 
+// Delete only the authentication account. Employee master data and all MIS
+// transactions remain intact so historical records are never cascade-deleted.
 exports.removeEmployeeAccount = async (req, res) => {
-  const User = require("../models/User");
-  const { permanentlyDeleteEmployee } = require("../utils/permanentDelete");
   const user = await User.findById(req.params.id);
-  if (!user) return res.status(404).json({ success:false, message:"Employee account not found." });
-  if (user.role === "ADMIN") return res.status(400).json({ success:false, message:"System Admin accounts cannot be permanently deleted here." });
-  const result = await permanentlyDeleteEmployee(user.employeeId, user._id);
-  return res.json({ success:true, message:"Employee master, login account and associated MIS records permanently deleted.", data:result });
+  if (!user) {
+    return res.status(404).json({ success: false, message: "Employee login account not found." });
+  }
+
+  if (user.role === "ADMIN") {
+    return res.status(400).json({
+      success: false,
+      message: "System Admin accounts are protected and cannot be deleted here."
+    });
+  }
+
+  await User.deleteOne({ _id: user._id });
+
+  return res.json({
+    success: true,
+    message: "Login account deleted. Employee master data and existing MIS records were preserved.",
+    data: {
+      deletedUserId: user._id,
+      employeeId: user.employeeId || null,
+      preservedEmployeeMaster: Boolean(user.employeeId),
+      preservedMisHistory: true
+    }
+  });
 };

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import LoadingSpinner from "../components/LoadingSpinner";
 import { createPortal } from "react-dom";
 import { useParams } from "react-router-dom";
 import { Plus, Search, Pencil, X, RefreshCw, FileText } from "lucide-react";
@@ -6,6 +7,7 @@ import api from "../services/api";
 import { TRANSACTION_MODULES, can } from "../utils/modules";
 import { useAuth } from "../context/AuthContext";
 import { validateRequiredFields, clearFieldValidation } from "../utils/validateForm";
+import PaginatedTable from "../components/PaginatedTable";
 
 const blank = () => ({ referenceNo: "", title: "", transactionDate: new Date().toISOString().slice(0,10), client: "", employee: "", fromDate: "", toDate: "", amount: "0", description: "", remarks: "", status: "DRAFT" });
 const dateValue = (value) => value ? new Date(value).toISOString().slice(0,10) : "";
@@ -70,8 +72,8 @@ export default function TransactionsPage() {
     <div className="page-heading"><div><div className="eyebrow dark"><span/>{module.group.toUpperCase()}</div><h1>{module.label}</h1><p>Create, track and maintain {module.label.toLowerCase()} records.</p></div>{allowed("create")&&<button className="primary-button" onClick={openCreate}><Plus size={17}/> Add new</button>}</div>
     <div className="table-toolbar"><div className="search-box"><Search size={17}/><input placeholder={`Search ${module.label.toLowerCase()}…`} value={search} onChange={e=>setSearch(e.target.value)}/></div><div className="toolbar-right"><span className="count-label">{records.length} RECORDS</span><button className="icon-button" onClick={load} title="Refresh"><RefreshCw size={16}/></button></div></div>
     {error&&!modal&&<div className="error-message">{error}</div>}
-    <div className="data-table-wrap"><table className="data-table"><thead><tr><th>REFERENCE</th><th>DETAILS</th><th>DATE</th><th>CLIENT / EMPLOYEE</th><th>STATUS</th><th className="align-right">ACTIONS</th></tr></thead><tbody>
-      {loading?<tr><td colSpan="6" className="table-empty">Loading records…</td></tr>:columns.map(record=><tr key={record._id}>
+    <div className="data-table-wrap"><PaginatedTable className="data-table"><thead><tr><th>REFERENCE</th><th>DETAILS</th><th>DATE</th><th>CLIENT / EMPLOYEE</th><th>STATUS</th><th className="align-right">ACTIONS</th></tr></thead><tbody>
+      {loading?<tr><td colSpan="6" className="table-empty"><LoadingSpinner label="Loading records…" /></td></tr>:columns.map(record=><tr key={record._id}>
         <td><strong>{record.referenceNo||"—"}</strong></td>
         <td><div className="person-cell"><div className="avatar small"><FileText size={14}/></div><div><strong>{record.title}</strong><span>{record.description||record.remarks||"No description"}</span></div></div></td>
         <td>{dateValue(record.transactionDate)||"—"}</td>
@@ -79,7 +81,7 @@ export default function TransactionsPage() {
         <td><span className={`status-tag ${["APPROVED","COMPLETED","OPEN"].includes(record.status)?"active":record.status==="REJECTED"||record.status==="CANCELLED"?"inactive":""}`}><i/>{record.status}</span></td>
         <td className="align-right"><div className="row-actions">{allowed("update")&&<button className="icon-button" title="Edit" onClick={()=>openEdit(record)}><Pencil size={15}/></button>}{allowed("delete")&&<button className="subtle-button" onClick={()=>cancel(record)}>Cancel</button>}</div></td>
       </tr>)}{!loading&&!columns.length&&<tr><td colSpan="6" className="table-empty">No records found. Add your first transaction to get started.</td></tr>}
-    </tbody></table></div>
+    </tbody></PaginatedTable></div>
     {modal&&createPortal(<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setModal(false);}}><div className="form-modal transaction-modal">
       <div className="modal-header"><div><div className="form-kicker">{editing?"UPDATE TRANSACTION":"NEW TRANSACTION"}</div><h2>{editing?"Edit":"Add"} {module.label}</h2><p>Enter the transaction details and save.</p></div><button className="icon-button" onClick={()=>setModal(false)}><X size={19}/></button></div>
       <form noValidate onSubmitCapture={validateRequiredFields} onInput={clearFieldValidation} onChange={clearFieldValidation} onSubmit={save}><div className="form-grid">
@@ -94,7 +96,7 @@ export default function TransactionsPage() {
         <div className="form-field"><label>Amount</label><input type="number" min="0" step="0.01" value={form.amount} onChange={e=>setForm({...form,amount:e.target.value})}/></div>
         <div className="form-field field-wide"><label>Description</label><textarea rows="3" value={form.description} onChange={e=>setForm({...form,description:e.target.value})} placeholder="Add relevant details"/></div>
         <div className="form-field field-wide"><label>Remarks</label><textarea rows="2" value={form.remarks} onChange={e=>setForm({...form,remarks:e.target.value})} placeholder="Additional remarks"/></div>
-      </div>{error&&<div className="error-message">{error}</div>}<div className="modal-footer"><button type="button" className="secondary-button" onClick={()=>setModal(false)}>Cancel</button><button className="primary-button" disabled={saving}>{saving?"Saving…":"Save transaction"}</button></div></form>
+      </div>{error&&<div className="error-message">{error}</div>}<div className="modal-footer"><button type="button" className="secondary-button" onClick={()=>setModal(false)}>Cancel</button><button className="primary-button" disabled={saving}>{saving?<LoadingSpinner inline size="sm" label="Saving…"/>:"Save transaction"}</button></div></form>
     </div></div>,document.body)}
   </div>;
 }

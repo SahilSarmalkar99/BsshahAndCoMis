@@ -10,7 +10,13 @@ export default {
       boxShadow: {
         panel: "0 1px 3px rgba(16,24,40,.06), 0 1px 2px rgba(16,24,40,.04)"
       },
-      borderRadius: { panel: "12px" }
+      borderRadius: { panel: "12px" },
+      keyframes: {
+        "soft-pulse": { "0%, 100%": { opacity: "1" }, "50%": { opacity: ".55" } }
+      },
+      animation: {
+        "soft-pulse": "soft-pulse 1.6s ease-in-out infinite"
+      }
     }
   },
   plugins: []

@@ -124,7 +124,12 @@ exports.getReport = asyncHandler(async (req, res) => {
     if (["document-inward-register","assignmentwise-document-list"].includes(reportKey)) transactionType = "customer-documents-inward";
     if (["sales-register-clientwise","sales-register-subassignmentwise"].includes(reportKey)) transactionType = "billing";
     if (["petty-cash-register","petty-cash-register-employeewise","expense-summary-report","expense-register"].includes(reportKey)) transactionType = "expense-voucher";
-    const query = { transactionType, ...dateQuery("transactionDate", fromDate, toDate) };
+    const query = {
+      transactionType: transactionType === "assignment-registration"
+        ? { $in: ["assignment-registration", "assignment-closing-opening"] }
+        : transactionType,
+      ...dateQuery("transactionDate", fromDate, toDate)
+    };
     if (clientId) {
       if (transactionType === "expense-voucher") query["voucherLines.customer"] = clientId;
       else query.client = clientId;

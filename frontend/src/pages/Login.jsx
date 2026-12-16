@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowUpRight, Eye, EyeOff, Layers3, LockKeyhole, Mail } from "lucide-react";
+import { ArrowUpRight, Eye, EyeOff, Layers3, LockKeyhole, Mail, LoaderCircle } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
 export default function Login() {
@@ -46,7 +46,7 @@ export default function Login() {
           <label>Password</label>
           <div className="field-icon"><LockKeyhole size={17}/><input type={show ? "text" : "password"} placeholder="Enter your password" value={password} onChange={(e)=>setPassword(e.target.value)} required autoComplete="current-password"/><button type="button" className="show-password" onClick={()=>setShow(!show)}>{show ? <EyeOff size={17}/> : <Eye size={17}/>}</button></div>
           {error && <div className="error-message">{error}</div>}
-          <button className="primary-button login-submit" disabled={busy}>{busy ? "Signing in…" : <>Sign in <ArrowUpRight size={17}/></>}</button>
+          <button className="primary-button login-submit" disabled={busy}>{busy ? <><LoaderCircle size={16} className="animate-spin motion-reduce:animate-none"/> Signing in…</> : <>Sign in <ArrowUpRight size={17}/></>}</button>
         </form>
         <div className="login-security"><LockKeyhole size={14}/> Your access is protected by role-based permissions.</div>
       </div>

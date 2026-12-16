@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import LoadingSpinner from "../components/LoadingSpinner";
 import React from "react";
 import { createPortal } from "react-dom";
 import { useParams } from "react-router-dom";
@@ -6,6 +7,7 @@ import { Plus, Trash2, Search, RefreshCw, FileText, CheckCircle2, XCircle, Calen
 import api from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import { validateRequiredFields, clearFieldValidation } from "../utils/validateForm";
+import PaginatedTable from "../components/PaginatedTable";
 
 const today=()=>new Date().toISOString().slice(0,10);
 const money=n=>Number(n||0).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -48,10 +50,10 @@ export default function ExpenseVoucherPage(){
    <div><span>{approval?"Pending amount":"Total recorded amount"}</span><strong>₹{money(filtered.reduce((sum,r)=>sum+Number(r.totalAmount??r.amount??0),0))}</strong></div>
    <div><span>Payment mode</span><strong>{filtered.filter(r=>r.paymentMode==="CHEQUE").length} Cheque · {filtered.filter(r=>r.paymentMode!=="CHEQUE").length} Cash</strong></div>
   </div>
-  {loading?<div className="workflow-empty">Loading expense vouchers…</div>:!filtered.length?
+  {loading?<div className="workflow-empty"><LoadingSpinner size="lg" label="Loading expense vouchers…" /></div>:!filtered.length?
    <div className="workflow-empty"><FileText size={28}/><strong>No {approval?"pending ":""}expense vouchers found</strong><span>{approval?"New vouchers awaiting approval will appear here.":"Create your first expense voucher to get started."}</span></div>:
    <div className="expense-voucher-table-wrap">
-    <table className="expense-voucher-table">
+    <PaginatedTable className="expense-voucher-table">
      <thead><tr><th>Voucher No.</th><th>Employee / Payee</th><th>Date</th><th>Mode</th><th>Assignment</th><th>Account Head</th><th>Customer</th><th>Amount</th><th>Status</th>{approval&&<th>Review Remarks</th>}<th>Actions</th></tr></thead>
      <tbody>
       {filtered.map(r=><React.Fragment key={r._id}>
@@ -73,16 +75,16 @@ export default function ExpenseVoucherPage(){
        </tr>
        {expanded[r._id]&&<tr className="expense-expanded-row"><td colSpan={approval?11:10}>
         <div className="expense-expanded-content"><strong>Voucher line details · {r.referenceNo}</strong>
-         <div className="expense-lines-table"><table><thead><tr><th>Account Head</th><th>Amount</th><th>Customer</th><th>Narration</th></tr></thead><tbody>
+         <div className="expense-lines-table"><PaginatedTable><thead><tr><th>Account Head</th><th>Amount</th><th>Customer</th><th>Narration</th></tr></thead><tbody>
           {(r.voucherLines||[]).map((line,i)=><tr key={line._id||i}><td>{line.accountHead?.name||"—"}</td><td>₹{money(line.amount)}</td><td>{line.customer?.name||"—"}</td><td>{line.narration||"—"}</td></tr>)}
-         </tbody></table></div>
+         </tbody></PaginatedTable></div>
          {r.remarks&&<p>{r.remarks}</p>}
         </div>
        </td></tr>}
       </React.Fragment>)}
      </tbody>
-    </table>
-    <div className="expense-table-footer"><span>Showing 1–{filtered.length} of {filtered.length} records</span><span>Page 1</span></div>
+    </PaginatedTable>
+
    </div>}
   {modal&&createPortal(<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setModal(false);}}><div className="form-modal expense-voucher-modal">
    <div className="modal-header"><div><div className="form-kicker">{editing?"UPDATE VOUCHER":"NEW EXPENSE VOUCHER"}</div><h2>{editing?"Edit":"Create"} Expense Voucher</h2><p>Enter the payee, expense lines and payment details.</p></div><button className="icon-button" onClick={()=>setModal(false)}>×</button></div>
@@ -96,7 +98,7 @@ export default function ExpenseVoucherPage(){
    <div className="expense-edit-lines">{form.voucherLines.map((l,i)=><div className="expense-edit-row" key={i}><div className="form-field"><label>Account Head *</label><select required value={l.accountHead} onChange={e=>updateLine(i,"accountHead",e.target.value)}><option value="">Select account head</option>{heads.map(h=><option key={h._id} value={h._id}>{h.name}</option>)}</select></div><div className="form-field"><label>Amount *</label><input required type="number" min="0.01" step="0.01" value={l.amount} onChange={e=>updateLine(i,"amount",e.target.value)}/></div><div className="form-field"><label>Customer</label><select value={l.customer} onChange={e=>updateLine(i,"customer",e.target.value)}><option value="">Select customer</option>{clients.map(c=><option key={c._id} value={c._id}>{c.name}</option>)}</select></div><div className="form-field"><label>Narration</label><input value={l.narration} onChange={e=>updateLine(i,"narration",e.target.value)} placeholder="Purpose / details"/></div><button type="button" className="icon-button expense-remove-line" disabled={form.voucherLines.length===1} onClick={()=>setForm(f=>({...f,voucherLines:f.voucherLines.filter((_,n)=>n!==i)}))} title="Remove line"><Trash2 size={17}/></button></div>)}</div>
    <div className="expense-form-bottom"><div className="form-field"><label>Payment Mode</label><div className="expense-radio"><label><input type="radio" checked={form.paymentMode==="CASH"} onChange={()=>setForm({...form,paymentMode:"CASH",chequeNo:""})}/> Cash</label><label><input type="radio" checked={form.paymentMode==="CHEQUE"} onChange={()=>setForm({...form,paymentMode:"CHEQUE"})}/> Cheque</label></div></div>{form.paymentMode==="CHEQUE"&&<div className="form-field"><label>Cheque No. *</label><input required value={form.chequeNo} onChange={e=>setForm({...form,chequeNo:e.target.value})}/></div>}<div className="expense-total-box"><span>Total</span><strong>₹{money(total)}</strong></div></div>
    <div className="form-field"><label>Remarks</label><textarea rows="2" value={form.remarks} onChange={e=>setForm({...form,remarks:e.target.value})}/></div>
-   {error&&<div className="error-message">{error}</div>}<div className="modal-footer"><button type="button" className="secondary-button" onClick={()=>setModal(false)}>Cancel</button><button className="primary-button" disabled={saving||total<=0}>{saving?"Saving…":"Save voucher"}</button></div></form>
+   {error&&<div className="error-message">{error}</div>}<div className="modal-footer"><button type="button" className="secondary-button" onClick={()=>setModal(false)}>Cancel</button><button className="primary-button" disabled={saving||total<=0}>{saving?<LoadingSpinner inline size="sm" label="Saving…"/>:"Save voucher"}</button></div></form>
   </div></div>,document.body)}
  </div>;
 }

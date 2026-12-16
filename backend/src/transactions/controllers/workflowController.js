@@ -85,7 +85,7 @@ function deny(res) { return res.status(403).json({ success: false, message: "You
 
 exports.assignmentApprovalList = asyncHandler(async (req,res) => {
   if (!isReviewer(req.user)) return deny(res);
-  const data = await TransactionRecord.find({ transactionType:"assignment-registration", approvalStatus:"PENDING" })
+  const data = await TransactionRecord.find({ transactionType:{ $in:["assignment-registration","assignment-closing-opening"] }, approvalStatus:"PENDING" })
     .populate("client","name state contactPersons registrationCertificateNo")
     .populate("employee","name employeeCode")
     .populate("activityId","name category")
@@ -102,7 +102,7 @@ exports.reviewAssignment = asyncHandler(async (req,res) => {
   const { decision, remarks="" } = req.body;
   if (!["APPROVED","REJECTED"].includes(decision)) return res.status(400).json({success:false,message:"Choose approve or reject."});
   const data = await TransactionRecord.findOneAndUpdate(
-    {_id:req.params.id,transactionType:"assignment-registration",approvalStatus:"PENDING"},
+    {_id:req.params.id,transactionType:{ $in:["assignment-registration","assignment-closing-opening"] },approvalStatus:"PENDING"},
     {$set:{approvalStatus:decision,approvalRemarks:remarks,approvedBy:req.user._id,approvedAt:new Date(),status:decision}},
     {new:true}
   );
@@ -111,7 +111,7 @@ exports.reviewAssignment = asyncHandler(async (req,res) => {
 });
 exports.approvedAssignments = asyncHandler(async(req,res)=>{
   if(!isReviewer(req.user)) return deny(res);
-  const data=await TransactionRecord.find({transactionType:"assignment-registration",approvalStatus:"APPROVED",allotmentStatus:"UNASSIGNED"})
+  const data=await TransactionRecord.find({transactionType:{ $in:["assignment-registration","assignment-closing-opening"] },approvalStatus:"APPROVED",allotmentStatus:"UNASSIGNED"})
     .populate("client","name").populate("employee","name").sort({approvedAt:1});
   res.json({success:true,data});
 });
@@ -122,7 +122,7 @@ exports.allotAssignment = asyncHandler(async(req,res)=>{
   const partner=await mongoose.model("User").findOne({_id:partnerId,role:"PARTNER",isActive:true});
   if(!partner) return res.status(400).json({success:false,message:"Selected partner account is not active."});
   const data=await TransactionRecord.findOneAndUpdate(
-    {_id:req.params.id,transactionType:"assignment-registration",approvalStatus:"APPROVED",allotmentStatus:"UNASSIGNED"},
+    {_id:req.params.id,transactionType:{ $in:["assignment-registration","assignment-closing-opening"] },approvalStatus:"APPROVED",allotmentStatus:"UNASSIGNED"},
     {$set:{assignedPartner:partner._id,allotmentStatus:"ASSIGNED"}},
     {new:true}
   ).populate("assignedPartner","name email");
@@ -381,7 +381,7 @@ const timeMinutes = (value) => { const [h,m] = String(value || "0:0").split(":")
 const timeSheetPopulate = (query) => query.populate("employee", "name employeeCode").populate("entries.assignment", "referenceNo title assignmentNumber assignmentYear assessmentYear financialYear").populate("entries.client", "name").populate("reviewedBy", "name");
 exports.dailyTimeSheetOptions = asyncHandler(async(req,res)=>{
   const employee=await currentEmployee(req.user);
-  const assignmentQuery={transactionType:"assignment-registration",approvalStatus:"APPROVED",allotmentStatus:"ASSIGNED"};
+  const assignmentQuery={transactionType:{ $in:["assignment-registration","assignment-closing-opening"] },approvalStatus:"APPROVED",allotmentStatus:"ASSIGNED"};
   if(!["ADMIN","PARTNER"].includes(req.user.role)){
     assignmentQuery.$or=[...(employee?._id?[{employee:employee._id}]:[]),{assignedPartner:req.user._id}];
   } else if(req.user.role==="PARTNER") {

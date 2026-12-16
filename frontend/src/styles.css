@@ -2169,3 +2169,609 @@ body{background:var(--canvas);color:var(--ink)}
  .reports-filter-hint{margin-top:-6px}
  .reports-table-wrap{border-radius:10px}
 }
+
+
+/* Assignment lifecycle: make every manual open/close action visible in the register. */
+.assignment-lifecycle-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:4px 0 18px}
+.lifecycle-summary-card{display:flex;flex-direction:column;gap:7px;padding:16px 18px;background:#fff;border:1px solid #e4e7ec;border-radius:12px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+.lifecycle-summary-card span{font-size:12px;color:#667085}
+.lifecycle-summary-card strong{font-size:24px;line-height:1.2;color:#101828;font-weight:700;font-variant-numeric:tabular-nums}
+.assignment-register-table .register-status.open{display:inline-flex;align-items:center;background:#dcfae6;color:#067647;border:1px solid #abefc6}
+.assignment-register-table .register-status.closed{display:inline-flex;align-items:center;background:#fee4e2;color:#b42318;border:1px solid #fecdca}
+.assignment-history-list{display:flex;flex-direction:column;gap:0;max-height:55vh;overflow:auto;padding:4px 0}
+.assignment-history-item{padding:15px 2px;border-bottom:1px solid #eaecf0}
+.assignment-history-item:last-child{border-bottom:0}
+.assignment-history-item>div{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.assignment-history-item strong{font-size:13px;color:#101828}
+.assignment-history-item p{margin:8px 0 5px;color:#475467;font-size:13px;white-space:pre-wrap}
+.assignment-history-item small{color:#667085;font-size:11px}
+@media(max-width:760px){.assignment-lifecycle-summary{grid-template-columns:1fr;gap:9px}.lifecycle-summary-card{padding:12px 14px}.assignment-register-wrap{overflow-x:auto}.assignment-register-table{min-width:900px}}
+
+
+/* Assignment Closing / Opening: keep the heading visible and make the form body independently scrollable. */
+.assignment-lifecycle-modal{
+  height:min(760px,calc(100dvh - 32px))!important;
+  max-height:calc(100dvh - 32px)!important;
+  min-height:0!important;
+  display:flex!important;
+  flex-direction:column!important;
+  overflow:hidden!important;
+}
+.assignment-lifecycle-modal>.modal-header{
+  flex:0 0 auto!important;
+}
+.assignment-lifecycle-modal>form{
+  display:flex!important;
+  flex:1 1 auto!important;
+  flex-direction:column!important;
+  min-height:0!important;
+  max-height:none!important;
+  height:auto!important;
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+  overscroll-behavior-y:contain;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:thin;
+  scrollbar-color:#c4cbd5 transparent;
+  padding:18px 28px 18px!important;
+}
+.assignment-lifecycle-modal>form>.form-grid{
+  flex:0 0 auto;
+  min-height:min-content;
+}
+.assignment-lifecycle-modal>form>.error-message{
+  flex:0 0 auto;
+}
+.assignment-lifecycle-modal .assignment-form-footer{
+  flex:0 0 auto;
+  position:sticky;
+  bottom:0;
+  z-index:2;
+  margin-top:16px;
+  padding:12px 0 2px;
+  background:rgba(255,255,255,.98);
+  border-top:1px solid #eaecf0;
+}
+.assignment-lifecycle-modal>form::-webkit-scrollbar{width:7px}
+.assignment-lifecycle-modal>form::-webkit-scrollbar-thumb{background:#c4cbd5;border-radius:8px}
+@media(max-width:640px){
+  .assignment-lifecycle-modal{
+    width:calc(100vw - 16px)!important;
+    height:calc(100dvh - 16px)!important;
+    max-height:calc(100dvh - 16px)!important;
+    border-radius:12px!important;
+  }
+  .assignment-lifecycle-modal>form{padding:14px 14px 16px!important}
+  .assignment-lifecycle-modal>form>.form-grid{grid-template-columns:minmax(0,1fr)!important}
+  .assignment-lifecycle-modal .assignment-form-footer{position:sticky;bottom:0}
+}
+
+
+/* Assignment register: constrain the table to its content column and scroll it horizontally,
+   instead of allowing the last columns to be clipped by the page viewport. */
+.assignment-register-wrap{
+  display:block;
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  overflow-x:auto!important;
+  overflow-y:hidden!important;
+  overscroll-behavior-x:contain;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:thin;
+  scrollbar-color:#aeb7c4 #f1f3f6;
+}
+.assignment-register-table{
+  width:100%;
+  min-width:1180px!important;
+  table-layout:auto;
+}
+.assignment-register-wrap::-webkit-scrollbar{height:10px}
+.assignment-register-wrap::-webkit-scrollbar-track{background:#f1f3f6;border-radius:8px}
+.assignment-register-wrap::-webkit-scrollbar-thumb{background:#aeb7c4;border:2px solid #f1f3f6;border-radius:8px}
+.assignment-register-table th,.assignment-register-table td{white-space:normal}
+.assignment-register-table th:first-child,.assignment-register-table td:first-child,
+.assignment-register-table th:nth-child(5),.assignment-register-table td:nth-child(5),
+.assignment-register-table th:nth-child(6),.assignment-register-table td:nth-child(6),
+.assignment-register-table th:last-child,.assignment-register-table td:last-child{white-space:nowrap}
+.assignment-register-table th:nth-child(2),.assignment-register-table td:nth-child(2){min-width:105px;max-width:145px}
+.assignment-register-table th:nth-child(3),.assignment-register-table td:nth-child(3){min-width:170px;max-width:230px}
+.assignment-register-table th:nth-child(4),.assignment-register-table td:nth-child(4){min-width:145px;max-width:190px}
+.assignment-register-table th:nth-child(7),.assignment-register-table td:nth-child(7){min-width:135px}
+.assignment-register-table th:nth-child(8),.assignment-register-table td:nth-child(8){min-width:125px}
+.assignment-register-table th:last-child,.assignment-register-table td:last-child{min-width:155px}
+.register-pagination{
+  display:flex;align-items:center;justify-content:space-between;gap:14px;
+  width:100%;padding:13px 16px;margin-top:0;
+  background:#fff;border:1px solid #e4e7ec;border-top:0;border-radius:0 0 11px 11px;
+  color:#667085;font-size:12px;box-sizing:border-box;
+}
+.register-pagination-info strong{color:#344054;font-weight:700}
+.register-pagination-controls{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.register-pagination-controls label{display:flex;align-items:center;gap:7px;color:#667085;white-space:nowrap}
+.register-pagination-controls select{
+  min-height:34px;padding:0 26px 0 9px;border:1px solid #d0d5dd;border-radius:7px;
+  background:#fff;color:#344054;font:inherit;
+}
+.register-pagination-controls button{min-height:34px;padding:0 11px}
+.register-pagination-controls button:disabled{opacity:.4;cursor:not-allowed}
+.register-page-indicator{min-width:74px;text-align:center;color:#344054;font-weight:650}
+@media(max-width:720px){
+  .assignment-register-wrap{border-radius:9px 9px 0 0}
+  .assignment-register-table{min-width:1180px!important}
+  .register-pagination{align-items:flex-start;flex-direction:column;padding:12px}
+  .register-pagination-controls{width:100%;justify-content:space-between}
+}
+
+
+/* Unified table pagination for every data table in the MIS workspace. */
+.global-table-pagination{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:12px 15px;background:#fff;border:1px solid #e4e7ec;border-top:0;
+  border-radius:0 0 10px 10px;color:#667085;font-size:12px;box-sizing:border-box;
+}
+.global-table-pagination-info strong{color:#344054;font-weight:700}
+.global-table-pagination-controls{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.global-table-pagination-controls label{display:flex;align-items:center;gap:7px;white-space:nowrap;color:#667085}
+.global-table-pagination-controls select{height:34px;min-width:58px;padding:0 25px 0 9px;border:1px solid #d0d5dd;border-radius:7px;background:#fff;color:#344054;font:inherit}
+.global-table-pagination-controls button{height:34px;padding:0 11px;border:1px solid #d0d5dd;border-radius:7px;background:#fff;color:#344054;font:inherit;font-weight:600}
+.global-table-pagination-controls button:hover:not(:disabled){background:#f8fafc;border-color:#98a2b3}
+.global-table-pagination-controls button:disabled{opacity:.4;cursor:not-allowed}
+.global-table-pagination-controls>span{min-width:74px;text-align:center;color:#344054;font-weight:650}
+@media(max-width:680px){
+ .global-table-pagination{align-items:flex-start;flex-direction:column;padding:12px}
+ .global-table-pagination-controls{width:100%;justify-content:space-between}
+}
+
+/* Consistent single-border date controls: remove browser inset/inner borders and wrapper duplication. */
+input[type="date"],input[type="datetime-local"],input[type="month"]{
+ appearance:auto;-webkit-appearance:auto;
+ border:1px solid #d0d5dd!important;
+ outline:0!important;
+ box-shadow:none!important;
+ background-color:#fff;
+ border-radius:8px!important;
+ min-height:40px;
+ padding:8px 11px!important;
+ color:#344054;
+}
+input[type="date"]:focus,input[type="datetime-local"]:focus,input[type="month"]:focus{
+ border-color:#8b9bb0!important;
+ box-shadow:0 0 0 3px rgba(99,102,241,.10)!important;
+}
+.date-range-field input[type="date"],.date-filter-group input[type="date"],.report-date-range input[type="date"]{margin:0!important}
+.date-range-field,.date-filter-group,.report-date-range{border:0!important;box-shadow:none!important;background:transparent!important}
+
+/* Assignment audit trail modal: polished responsive timeline. */
+.assignment-history-modal{
+ width:min(760px,calc(100vw - 32px))!important;
+ max-width:760px!important;
+ max-height:min(680px,calc(100dvh - 32px))!important;
+ min-height:0!important;
+ display:flex!important;flex-direction:column!important;
+ overflow:hidden!important;border:1px solid #e4e7ec!important;
+ border-radius:16px!important;box-shadow:0 24px 70px rgba(16,24,40,.22)!important;
+}
+.assignment-history-modal>.modal-header{
+ flex:0 0 auto!important;padding:24px 26px 18px!important;
+ border-bottom:1px solid #eaecf0!important;align-items:flex-start!important;
+}
+.assignment-history-modal .form-kicker{font-size:10px;letter-spacing:1.15px;color:#b75b2b;font-weight:800}
+.assignment-history-modal .modal-header h2{font-size:21px!important;line-height:1.3!important;color:#101828!important;margin:7px 0 5px!important;overflow-wrap:anywhere}
+.assignment-history-modal .modal-header h2 span{font-weight:750}
+.assignment-history-modal .modal-header p{font-size:13px!important;color:#667085!important;line-height:1.5}
+.assignment-history-summary{display:flex;align-items:center;gap:10px;padding:14px 26px;color:#667085;font-size:12px;border-bottom:1px solid #f0f1f3;background:#fafbfc}
+.assignment-history-modal .assignment-history-list{
+ flex:1 1 auto;min-height:0;max-height:none!important;overflow-y:auto!important;
+ padding:8px 26px 18px!important;overscroll-behavior:contain;
+}
+.assignment-history-modal .assignment-history-item{
+ position:relative;padding:18px 0 18px 23px!important;margin:0!important;
+ border-bottom:1px solid #eaecf0!important;
+}
+.assignment-history-modal .assignment-history-item:before{
+ content:"";position:absolute;left:5px;top:27px;width:9px;height:9px;
+ border-radius:50%;background:#98a2b3;box-shadow:0 0 0 4px #f2f4f7;
+}
+.assignment-history-modal .assignment-history-item:after{
+ content:"";position:absolute;left:9px;top:42px;bottom:-2px;width:1px;background:#e4e7ec;
+}
+.assignment-history-modal .assignment-history-item:last-child{border-bottom:0!important}
+.assignment-history-modal .assignment-history-item:last-child:after{display:none}
+.assignment-history-modal .assignment-history-item>div{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.assignment-history-modal .assignment-history-item>div strong{font-size:14px;color:#1d2939;font-weight:700}
+.assignment-history-modal .assignment-history-item p{margin:10px 0 8px!important;color:#475467;font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+.assignment-history-modal .assignment-history-item small{display:block;color:#667085;font-size:11px;line-height:1.5}
+.assignment-history-modal .modal-footer{
+ flex:0 0 auto!important;padding:13px 22px!important;
+ border-top:1px solid #eaecf0!important;background:#fff!important;
+}
+.assignment-history-modal .history-close-button{flex:0 0 auto;border:1px solid #e4e7ec!important;background:#fff!important}
+@media(max-width:600px){
+ .assignment-history-modal{width:calc(100vw - 20px)!important;max-height:calc(100dvh - 20px)!important;border-radius:12px!important}
+ .assignment-history-modal>.modal-header{padding:18px 16px 14px!important}
+ .assignment-history-modal .modal-header h2{font-size:18px!important;padding-right:4px}
+ .assignment-history-summary{padding:12px 16px}
+ .assignment-history-modal .assignment-history-list{padding:6px 16px 14px!important}
+ .assignment-history-modal .modal-footer{padding:11px 16px!important}
+ .assignment-history-modal .modal-footer button{width:100%}
+}
+
+/* The workspace header stays uncluttered; no redundant hamburger/close controls. */
+.topbar .mobile-menu,.sidebar .mobile-close{display:none!important}
+
+/* Date filter labels should not draw a second border around the bordered date input. */
+.reports-filter-group>label{
+ display:inline-flex!important;align-items:center;gap:8px;
+ min-height:40px;padding:0!important;border:0!important;border-radius:0!important;
+ background:transparent!important;box-shadow:none!important;
+}
+.reports-filter-group>label>input[type="date"]{
+ width:148px!important;min-width:0;border:1px solid #d0d5dd!important;
+ border-radius:8px!important;background:#fff!important;box-shadow:none!important;
+}
+.reports-filter-group>label>input[type="date"]:focus{
+ border-color:#98a2b3!important;box-shadow:0 0 0 3px rgba(102,112,133,.09)!important;
+}
+@media(max-width:850px){
+ .reports-filter-group>label{flex:1 1 190px!important;justify-content:flex-start}
+ .reports-filter-group>label>input[type="date"]{flex:1;width:100%!important}
+}
+
+
+/* Refined table viewport: one contained vertical + horizontal scroll area,
+   with pagination kept outside the scroll viewport. */
+.global-table-shell{
+  width:100%;min-width:0;display:flex;flex-direction:column;
+  background:#fff;border-radius:10px;overflow:hidden;
+}
+.global-table-scroll{
+  position:relative;width:100%;max-width:100%;min-width:0;
+  overflow:auto;overscroll-behavior:contain;
+  scrollbar-gutter:stable;
+  scrollbar-width:thin;scrollbar-color:#aeb7c2 #f1f3f5;
+  -webkit-overflow-scrolling:touch;
+}
+.global-table-scroll table{margin:0}
+.global-table-scroll::-webkit-scrollbar{width:10px;height:10px}
+.global-table-scroll::-webkit-scrollbar-track{background:#f3f5f7;border-radius:10px}
+.global-table-scroll::-webkit-scrollbar-thumb{background:#b8c0ca;border:2px solid #f3f5f7;border-radius:10px}
+.global-table-scroll::-webkit-scrollbar-thumb:hover{background:#8994a3}
+.global-table-scroll::-webkit-scrollbar-corner{background:#f3f5f7}
+.global-table-scroll thead th{position:sticky;top:0;z-index:3}
+.global-table-pagination{
+  position:relative;z-index:1;flex:0 0 auto;
+  display:flex;align-items:center;justify-content:space-between;gap:14px;
+  min-height:58px;padding:10px 16px;
+  border-top:1px solid #eaecf0;border-bottom:0;border-left:0;border-right:0;
+  border-radius:0;background:#fff;color:#667085;font-size:12px;
+}
+.global-table-pagination-info{white-space:nowrap}
+.global-table-pagination-info strong{color:#344054;font-weight:700}
+.global-table-pagination-controls{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.global-table-pagination-controls label{display:flex;align-items:center;gap:8px;white-space:nowrap;color:#667085}
+.global-table-pagination-controls select{
+ height:34px;min-width:64px;padding:0 25px 0 10px;
+ border:1px solid #d0d5dd;border-radius:7px;background:#fff;color:#344054;font:inherit;
+}
+.global-table-pagination-controls button{
+ height:34px;padding:0 12px;border:1px solid #d0d5dd;border-radius:7px;
+ background:#fff;color:#344054;font:inherit;font-weight:600;transition:background .15s,border-color .15s;
+}
+.global-table-pagination-controls button:hover:not(:disabled){background:#f8fafc;border-color:#98a2b3}
+.global-table-pagination-controls button:disabled{opacity:.42;cursor:not-allowed}
+.global-table-pagination-controls>span{min-width:82px;text-align:center;color:#344054;font-weight:650;white-space:nowrap}
+.reports-table-wrap>.global-table-shell{border:0;border-radius:0;overflow:hidden}
+.reports-table-wrap .global-table-scroll{
+ max-height:min(56vh,560px);min-height:180px;
+ border-bottom:1px solid #eaecf0;
+}
+.reports-table-wrap .reports-table{width:max-content;min-width:100%;border-collapse:separate;border-spacing:0}
+.reports-table-wrap .reports-table thead th{background:#f8fafc;box-shadow:0 1px 0 #e4e7ec}
+.reports-table-wrap .global-table-pagination{min-height:60px}
+.reports-table-footer{
+ display:flex;align-items:center;justify-content:flex-end;gap:10px;
+ min-height:42px;padding:8px 16px;background:#fbfcfd;
+ border-top:1px solid #f0f1f3;color:#7b8492;font-size:11px;
+}
+@media(max-width:720px){
+ .global-table-pagination{align-items:flex-start;flex-direction:column;gap:10px;padding:12px 14px}
+ .global-table-pagination-controls{width:100%;justify-content:space-between;gap:6px}
+ .global-table-pagination-controls label{font-size:11px}
+ .global-table-pagination-controls button{padding:0 9px}
+ .global-table-pagination-controls>span{min-width:65px;font-size:11px}
+ .reports-table-wrap .global-table-scroll{max-height:58vh;min-height:160px}
+ .reports-table-footer{justify-content:flex-start;padding:9px 14px}
+}
+@media(max-width:420px){
+ .global-table-pagination-controls{display:grid;grid-template-columns:1fr 1fr;justify-content:stretch}
+ .global-table-pagination-controls label{grid-column:1/-1}
+ .global-table-pagination-controls button,.global-table-pagination-controls>span{width:100%;text-align:center}
+}
+
+
+/* GLOBAL TABLE EXPERIENCE — consistent vertical + horizontal scrolling for every record list. */
+.global-table-shell{
+  width:100%;max-width:100%;min-width:0;
+  border:1px solid #e4e7ec;border-radius:12px;
+  background:#fff;overflow:hidden;
+  box-shadow:0 1px 2px rgba(16,24,40,.035);
+}
+.global-table-scroll{
+  position:relative;display:block;width:100%;max-width:100%;min-width:0;
+  max-height:min(58vh,600px);
+  overflow:auto!important;
+  overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:thin;
+  scrollbar-color:#aeb8c5 #f3f5f7;
+  outline:none;
+}
+.global-table-scroll:focus-visible{box-shadow:inset 0 0 0 2px rgba(81,56,95,.22)}
+.global-table-scroll>table{
+  width:max-content;min-width:100%;max-width:none;
+  border-collapse:separate!important;border-spacing:0!important;
+}
+.global-table-scroll thead{position:sticky;top:0;z-index:5}
+.global-table-scroll thead th{
+  position:sticky;top:0;z-index:6;
+  background:#f8fafc!important;
+  box-shadow:0 1px 0 #e4e7ec;
+}
+.global-table-scroll tbody tr:last-child td{border-bottom:0}
+.global-table-scroll::-webkit-scrollbar{width:9px;height:9px}
+.global-table-scroll::-webkit-scrollbar-track{background:#f3f5f7;border-radius:10px}
+.global-table-scroll::-webkit-scrollbar-thumb{background:#b8c1cc;border:2px solid #f3f5f7;border-radius:10px}
+.global-table-scroll::-webkit-scrollbar-thumb:hover{background:#8995a5}
+.global-table-scroll::-webkit-scrollbar-corner{background:#f3f5f7}
+.global-table-pagination{
+  position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;
+  gap:14px;min-height:58px;padding:11px 16px;
+  border:0!important;border-top:1px solid #eaecf0!important;border-radius:0!important;
+  background:#fff!important;color:#667085;font-size:12px;box-sizing:border-box;
+}
+.global-table-pagination-info{white-space:nowrap}
+.global-table-pagination-info strong{color:#344054;font-weight:700}
+.global-table-pagination-controls{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.global-table-pagination-controls label{display:flex;align-items:center;gap:8px;white-space:nowrap;color:#667085}
+.global-table-pagination-controls select{
+  height:34px;min-width:64px;padding:0 25px 0 10px;border:1px solid #d0d5dd;
+  border-radius:8px;background:#fff;color:#344054;font:inherit;outline:none;
+}
+.global-table-pagination-controls button{
+  height:34px;min-width:68px;padding:0 12px;border:1px solid #d0d5dd;
+  border-radius:8px;background:#fff;color:#344054;font:inherit;font-weight:600;
+  transition:background .15s,border-color .15s;
+}
+.global-table-pagination-controls button:hover:not(:disabled){background:#f8fafc;border-color:#98a2b3}
+.global-table-pagination-controls button:disabled{opacity:.4;cursor:not-allowed}
+.global-table-pagination-controls>span{min-width:80px;text-align:center;color:#344054;font-weight:650;white-space:nowrap}
+/* Parent wrappers now frame the component; the inner viewport owns both scrollbars. */
+.data-table-wrap,.expense-voucher-table-wrap,.workflow-data-table-wrap,
+.timesheet-table-wrap,.billing-table-wrap,.billing-register-wrap,
+.expense-lines-table,.billing-lines-wrap{
+  max-width:100%;min-width:0;overflow:visible!important;
+}
+.reports-page .reports-table-wrap{max-width:100%;min-width:0;overflow:visible!important}
+.assignment-register-wrap{
+  max-height:min(58vh,600px);overflow:auto!important;
+}
+.assignment-register-table thead th{position:sticky;top:0;z-index:5;background:#f8fafc}
+@media(max-width:720px){
+ .global-table-shell{border-radius:10px}
+ .global-table-scroll{max-height:min(62vh,520px)}
+ .global-table-pagination{align-items:flex-start;flex-direction:column;gap:10px;padding:12px}
+ .global-table-pagination-controls{width:100%;justify-content:space-between;gap:6px}
+ .global-table-pagination-controls label{font-size:11px}
+ .global-table-pagination-controls button{min-width:62px;padding:0 9px}
+}
+
+/* Assignment registration / closing-opening list uses its own pagination component. */
+.assignment-register-wrap{
+  width:100%;max-width:100%;min-width:0;
+  max-height:min(58vh,600px)!important;
+  overflow:auto!important;
+  overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:thin;scrollbar-color:#aeb8c5 #f3f5f7;
+}
+.assignment-register-wrap::-webkit-scrollbar{width:9px;height:9px}
+.assignment-register-wrap::-webkit-scrollbar-track{background:#f3f5f7}
+.assignment-register-wrap::-webkit-scrollbar-thumb{background:#b8c1cc;border:2px solid #f3f5f7;border-radius:10px}
+.assignment-register-table{width:max-content;min-width:100%}
+.assignment-register-table thead th{position:sticky;top:0;z-index:5;background:#f8fafc}
+.register-pagination{position:relative;z-index:2;background:#fff}
+
+
+/* DESIGN SYSTEM: consistent, readable and professional data tables across MIS. */
+.global-table-shell,
+.assignment-register-wrap{
+  color:#344054;
+  font-family:inherit;
+  font-variant-numeric:tabular-nums;
+}
+.global-table-shell{
+  border:1px solid #e1e6ec;
+  border-radius:12px;
+  box-shadow:0 1px 3px rgba(16,24,40,.045);
+}
+.global-table-scroll{
+  max-height:min(60vh,620px)!important;
+  background:#fff;
+  scrollbar-gutter:stable;
+}
+.global-table-scroll>table,
+.assignment-register-table{
+  width:max-content!important;
+  min-width:100%!important;
+  border-collapse:separate!important;
+  border-spacing:0!important;
+  table-layout:auto;
+}
+.global-table-scroll thead th,
+.assignment-register-table thead th{
+  height:48px!important;
+  padding:0 15px!important;
+  color:#596579!important;
+  background:#f7f9fb!important;
+  font-size:11px!important;
+  line-height:1.35!important;
+  font-weight:750!important;
+  letter-spacing:.035em!important;
+  text-transform:uppercase!important;
+  white-space:nowrap!important;
+  border-bottom:1px solid #e4e8ee!important;
+  border-top:0!important;
+}
+.global-table-scroll tbody td,
+.assignment-register-table tbody td{
+  min-height:54px;
+  height:54px;
+  padding:10px 15px!important;
+  color:#344054!important;
+  font-size:13px!important;
+  line-height:1.45!important;
+  font-weight:450;
+  vertical-align:middle!important;
+  border-bottom:1px solid #edf0f3!important;
+  background:#fff;
+}
+.global-table-scroll tbody tr:last-child td,
+.assignment-register-table tbody tr:last-child td{border-bottom:0!important}
+.global-table-scroll tbody tr,
+.assignment-register-table tbody tr{transition:background-color .14s ease}
+.global-table-scroll tbody tr:hover td,
+.assignment-register-table tbody tr:hover td{background:#f8fafc!important}
+.global-table-scroll tbody td strong,
+.assignment-register-table tbody td strong{
+  color:#182230!important;
+  font-weight:650!important;
+  font-size:13px!important;
+}
+.global-table-scroll td small,
+.assignment-register-table td small{
+  color:#667085!important;
+  font-size:11px!important;
+  line-height:1.4!important;
+}
+.global-table-scroll td button,
+.assignment-register-table td button{
+  white-space:nowrap;
+}
+.global-table-scroll td:last-child,
+.assignment-register-table td:last-child{
+  white-space:nowrap;
+}
+.global-table-scroll .status-tag,
+.global-table-scroll .status-badge,
+.global-table-scroll .status-pill,
+.assignment-register-table .status-tag{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-height:24px;padding:3px 9px;border-radius:999px;
+  font-size:10px!important;line-height:1;font-weight:750!important;
+  letter-spacing:.015em;white-space:nowrap;
+}
+.global-table-scroll input:not([type="checkbox"]),
+.global-table-scroll select{
+  min-height:36px;border:1px solid #d0d5dd;border-radius:8px;
+  padding:0 10px;background:#fff;color:#344054;font:inherit;font-size:12px;
+}
+.global-table-scroll input:focus,
+.global-table-scroll select:focus{
+  outline:none;border-color:#98a2b3;box-shadow:0 0 0 3px rgba(102,112,133,.10);
+}
+.global-table-scroll input[type="checkbox"],
+.assignment-register-table input[type="checkbox"]{
+  width:16px;height:16px;accent-color:#51406b;vertical-align:middle;
+}
+.global-table-pagination{
+  min-height:60px!important;
+  padding:12px 16px!important;
+  border-top:1px solid #e8ecf1!important;
+  background:#fff!important;
+}
+.global-table-pagination-info{
+  color:#667085!important;font-size:12px!important;
+}
+.global-table-pagination-info strong{color:#344054!important}
+.global-table-pagination-controls label{
+  color:#667085!important;font-size:12px!important;font-weight:500;
+}
+.global-table-pagination-controls select{
+  height:36px!important;min-width:68px!important;padding:0 26px 0 10px!important;
+  border:1px solid #d0d5dd!important;border-radius:8px!important;
+  color:#344054!important;background:#fff!important;font-size:12px!important;
+}
+.global-table-pagination-controls button{
+  height:36px!important;min-width:76px!important;padding:0 13px!important;
+  border:1px solid #d0d5dd!important;border-radius:8px!important;
+  background:#fff!important;color:#344054!important;font-size:12px!important;
+  font-weight:600!important;
+}
+.global-table-pagination-controls button:hover:not(:disabled){
+  border-color:#98a2b3!important;background:#f8fafc!important;
+}
+.global-table-pagination-controls button:disabled{
+  color:#98a2b3!important;background:#f9fafb!important;border-color:#eaecf0!important;opacity:1!important;
+}
+.global-table-pagination-controls>span{
+  color:#475467!important;font-size:12px!important;font-weight:650!important;
+}
+.global-table-scroll::-webkit-scrollbar{width:10px;height:10px}
+.global-table-scroll::-webkit-scrollbar-track{background:#f5f7f9}
+.global-table-scroll::-webkit-scrollbar-thumb{background:#b7c0cc;border:2px solid #f5f7f9;border-radius:10px}
+.global-table-scroll::-webkit-scrollbar-thumb:hover{background:#8995a5}
+
+/* Match legacy table classes to the same typography and row rhythm. */
+.data-table th,.timesheet-table th,.reports-table th,
+.expense-voucher-table thead th,.workflow-data-table th,
+.billing-register-table th,.module-register-table th,
+.billing-lines-table th{
+  font-size:11px!important;font-weight:750!important;
+  color:#596579!important;letter-spacing:.035em!important;
+  background:#f7f9fb!important;
+}
+.data-table td,.timesheet-table td,.reports-table td,
+.expense-voucher-table tbody td,.workflow-data-table td,
+.billing-register-table td,.module-register-table td,
+.billing-lines-table td{
+  font-size:13px!important;line-height:1.45!important;
+  color:#344054!important;vertical-align:middle!important;
+}
+.data-table tbody tr:hover td,.timesheet-table tbody tr:hover td,
+.reports-table tbody tr:hover td,.billing-register-table tbody tr:hover td,
+.module-register-table tbody tr:hover td,.billing-lines-table tbody tr:hover td{
+  background:#f8fafc;
+}
+.data-table th,.data-table td{padding:12px 15px!important}
+.timesheet-table th,.timesheet-table td{padding:12px 14px!important}
+.reports-table th,.reports-table td{padding:12px 14px!important}
+.expense-voucher-table thead th{height:48px!important;padding:0 14px!important}
+.expense-voucher-table tbody td{height:56px!important;padding:10px 14px!important}
+.workflow-data-table th{height:49px!important;padding:0 15px!important}
+.workflow-data-table td{height:58px!important;padding:10px 15px!important}
+.billing-register-table th,.billing-register-table td,
+.module-register-table th,.module-register-table td{padding:12px 14px!important}
+.billing-lines-table th,.billing-lines-table td{padding:11px 13px!important}
+@media(max-width:720px){
+ .global-table-scroll{max-height:min(64vh,540px)!important}
+ .global-table-scroll tbody td{padding:10px 12px!important;font-size:12px!important}
+ .global-table-scroll thead th{padding:0 12px!important;font-size:10px!important}
+ .global-table-pagination{gap:10px!important}
+ .global-table-pagination-info{font-size:11px!important}
+ .global-table-pagination-controls{gap:6px!important}
+ .global-table-pagination-controls button{min-width:66px!important;padding:0 9px!important}
+}
+
+
+/* Tailwind-first interaction utilities shared by migrated controls. */
+@layer utilities {
+  .tap-highlight-none { -webkit-tap-highlight-color: transparent; }
+  .motion-safe-transition { @apply transition-all duration-200 ease-out motion-reduce:transition-none; }
+  .focus-ring-brand { @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2; }
+}
+
+/* Consistent loading feedback; Tailwind animate-spin drives the indicator. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-spin { animation-duration: 1.8s !important; }
+}

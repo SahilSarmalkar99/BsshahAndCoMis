@@ -51,8 +51,10 @@ exports.list = asyncHandler(async (req, res) => {
   const { transactionType } = req.params;
   if (!validateType(transactionType)) return res.status(404).json({ success: false, message: "Transaction section not found" });
   const { search = "", status = "ALL", page = 1, limit = 100 } = req.query;
-  const sourceTransactionType = transactionType === "assignment-closing-opening" ? "assignment-registration" : transactionType;
-  const query = { transactionType: sourceTransactionType };
+  const isAssignmentRegister = ["assignment-registration", "assignment-closing-opening"].includes(transactionType);
+  const query = isAssignmentRegister
+    ? { transactionType: { $in: ["assignment-registration", "assignment-closing-opening"] } }
+    : { transactionType };
   if (status !== "ALL") query.status = status;
   if (transactionType === "expense-voucher-approval") { query.transactionType = "expense-voucher"; query.status = "PENDING"; }
   else if (transactionType === "expense-voucher" && req.user.role === "EMPLOYEE") query.createdBy = req.user._id;
@@ -81,7 +83,7 @@ exports.create = asyncHandler(async (req, res) => {
     const year = new Date(payload.transactionDate || Date.now()).getFullYear();
     const sequenceKey = `assignment-registration-${year}`;
     const latestExisting = await TransactionRecord.findOne({
-      transactionType: "assignment-registration",
+      transactionType: { $in: ["assignment-registration", "assignment-closing-opening"] },
       assignmentYear: year
     }).sort({ assignmentNumber: -1 }).select("assignmentNumber").lean();
     // Keep the counter at least as high as the highest assignment already in the database.
@@ -132,7 +134,7 @@ exports.create = asyncHandler(async (req, res) => {
     payload.billYear = year; payload.billNumber = sequence.value;
     payload.referenceNo = `${year}BILL/${String(sequence.value).padStart(6,"0")}`;
     payload.title = `Billing ${payload.referenceNo}`;
-    const assignment = await TransactionRecord.findOne({ _id:payload.assignment, transactionType:"assignment-registration", status:{ $in:["APPROVED","OPEN","ASSIGNED","CLOSED"] } });
+    const assignment = await TransactionRecord.findOne({ _id:payload.assignment, transactionType:{ $in:["assignment-registration","assignment-closing-opening"] }, status:{ $in:["APPROVED","OPEN","ASSIGNED","CLOSED"] } });
     if (!assignment) return res.status(400).json({ success:false, message:"The selected assignment is not available for billing." });
     const Client = require("../../master/models/clientSchema");
     const [assignmentClient, billClient] = await Promise.all([Client.findById(assignment.client).select("clientType"), Client.findById(payload.client).select("clientType")]);
@@ -184,7 +186,7 @@ exports.create = asyncHandler(async (req, res) => {
   const data = await TransactionRecord.create(payload);
   if (transactionType === "billing") {
     if (!payload.interimBill) {
-      await TransactionRecord.updateOne({ _id:payload.assignment, transactionType:"assignment-registration", status:{ $ne:"CANCELLED" } }, { $set:{ status:"CLOSED", completed:true, completionDate:new Date(), completionTime:new Date().toTimeString().slice(0,5), closingRemarks:`Automatically closed after final bill ${payload.referenceNo} was generated.`, assignmentClosedByBilling:true, updatedBy:req.user._id } });
+      await TransactionRecord.updateOne({ _id:payload.assignment, transactionType:{ $in:["assignment-registration","assignment-closing-opening"] }, status:{ $ne:"CANCELLED" } }, { $set:{ status:"CLOSED", completed:true, completionDate:new Date(), completionTime:new Date().toTimeString().slice(0,5), closingRemarks:`Automatically closed after final bill ${payload.referenceNo} was generated.`, assignmentClosedByBilling:true, updatedBy:req.user._id } });
     }
     data.assignmentClosedByBilling = !payload.interimBill;
   }
@@ -200,6 +202,9 @@ exports.update = asyncHandler(async (req, res) => {
     if (updatePayload.payToType === "THIRD_PARTY" && !updatePayload.thirdParty) return res.status(400).json({ success: false, message: "Select a third party." });
   }
   const targetTransactionType = transactionType === "assignment-closing-opening" ? "assignment-registration" : transactionType;
+  // The lifecycle route is only a view over assignment-registration records.
+  // Never persist its route key as the record's transactionType.
+  updatePayload.transactionType = targetTransactionType;
   if (transactionType === "assignment-closing-opening") {
     const nextStatus = String(req.body.status || "").toUpperCase();
     const narration = String(req.body.closingRemarks || "").trim();
@@ -214,7 +219,10 @@ exports.update = asyncHandler(async (req, res) => {
   const updateOperation = { $set: updatePayload };
   if (transactionType === "assignment-closing-opening") updateOperation.$push = { assignmentStatusHistory: { status: updatePayload.status, narration: updatePayload.closingRemarks, changedBy: req.user._id, changedAt: new Date() } };
   const data = await TransactionRecord.findOneAndUpdate(
-    { _id: id, transactionType: targetTransactionType, ...(transactionType === "expense-voucher" ? { status: "PENDING" } : {}) },
+    { _id: id, transactionType: transactionType === "assignment-closing-opening"
+        ? { $in: ["assignment-registration", "assignment-closing-opening"] }
+        : targetTransactionType,
+      ...(transactionType === "expense-voucher" ? { status: "PENDING" } : {}) },
     updateOperation,
     { new: true, runValidators: true }
   ).populate("assignmentStatusHistory.changedBy", "name email");
@@ -255,7 +263,7 @@ exports.reviewExpenseVoucher = asyncHandler(async (req, res) => {
 });
 
 exports.billingSources = asyncHandler(async(req,res)=>{
-  const assignments = await TransactionRecord.find({ transactionType:"assignment-registration", status:{ $in:["APPROVED","OPEN","ASSIGNED","CLOSED"] } }).populate({path:"client",select:"name state clientType",populate:{path:"clientType",select:"name"}}).populate("assignmentClass","name").sort({createdAt:-1});
+  const assignments = await TransactionRecord.find({ transactionType:{ $in:["assignment-registration","assignment-closing-opening"] }, status:{ $in:["APPROVED","OPEN","ASSIGNED","CLOSED"] } }).populate({path:"client",select:"name state clientType",populate:{path:"clientType",select:"name"}}).populate("assignmentClass","name").sort({createdAt:-1});
   const timeSheets = await DailyTimeSheet.find({status:"APPROVED"}).populate("employee","name").sort({workDate:1});
   const expenses = await TransactionRecord.find({transactionType:"expense-voucher",status:"APPROVED",assignment:{$ne:null}}).populate("assignment","referenceNo").sort({transactionDate:1});
   res.json({success:true,data:{assignments,timeSheets,expenses}});
