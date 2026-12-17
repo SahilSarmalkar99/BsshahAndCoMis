@@ -3347,3 +3347,500 @@ input[type="date"]:focus,input[type="datetime-local"]:focus,input[type="month"]:
 .dse-selected-info{display:flex;gap:8px;align-items:flex-start;padding:10px;background:#eef4ff;border:1px solid #c7d7fe;border-radius:8px;color:#344054;font-size:11px;line-height:1.45}
 .dse-selected-info svg{flex:0 0 auto;color:#3538cd}
 @media(max-width:800px){.dse-editor-grid{grid-template-columns:1fr}.dse-paper{width:min(100%,340px)}.dse-preview-heading{align-items:flex-start;flex-direction:column}}
+
+
+/* Accurate B. S. Shah & Co. invoice preview — mirrors the PDF layout */
+.dse-paper.dse-invoice-preview{width:min(100%,420px);aspect-ratio:595/842;padding:5.5% 6.8%;border-radius:2px;color:#111;background:#fff;font-family:Arial,Helvetica,sans-serif;overflow:hidden;display:flex;flex-direction:column;gap:0}
+.dse-inv-header{display:grid;grid-template-columns:1fr 1fr;gap:4%;font-size:clamp(4px,.95vw,6.5px);line-height:1.35;flex:0 0 auto}
+.dse-inv-firm{display:flex;flex-direction:column}
+.dse-inv-firm>b{font-size:clamp(9px,2vw,13px);font-style:italic;font-weight:800;margin-bottom:1px}
+.dse-inv-firm>strong{font-size:clamp(4px,.95vw,6.5px);font-style:italic;margin-bottom:2px}
+.dse-inv-contact>div{display:grid;grid-template-columns:31% 69%;gap:2px}
+.dse-inv-contact b{font-weight:700}
+.dse-inv-title{text-align:center;font-size:clamp(7px,1.7vw,10px);font-weight:800;letter-spacing:.18em;text-decoration:underline;margin:4.5% 0 4%;flex:0 0 auto}
+.dse-inv-meta{display:grid;grid-template-columns:1fr 1fr;gap:4%;font-size:clamp(4px,.95vw,6.5px);line-height:1.35;flex:0 0 auto;min-height:18%}
+.dse-inv-meta>div:first-child{display:flex;flex-direction:column;align-items:flex-start}
+.dse-inv-no{margin-bottom:7%}
+.dse-inv-meta u{margin-bottom:2%;font-weight:700}
+.dse-inv-meta strong{font-weight:700}
+.dse-inv-meta-right p{display:grid;grid-template-columns:48% 52%;margin:0 0 2.8%;line-height:1.25}
+.dse-inv-meta-right p b{font-weight:700}
+.dse-inv-body{position:relative;border:1px solid #222;display:grid;grid-template-columns:85% 15%;grid-template-rows:minmax(0,1fr) auto;flex:1 1 auto;min-height:43%;font-size:clamp(4px,.95vw,6.5px)}
+.dse-inv-description{grid-column:1;grid-row:1;padding:3% 2.5%;line-height:1.4;white-space:pre-wrap;overflow:hidden}
+.dse-inv-description>b{display:block;margin-bottom:3%;font-size:1.03em}
+.dse-inv-description p{margin:0}
+.dse-inv-amount-head{grid-column:2;grid-row:1;border-left:1px solid #222;text-align:center;padding-top:5%;font-weight:700}
+.dse-inv-service-amount{position:absolute;right:2%;top:13%;width:11%;text-align:right;font-size:clamp(4px,.95vw,6.5px)}
+.dse-inv-summary{grid-column:1/-1;grid-row:2;border-top:1px solid #222;margin-top:auto}
+.dse-inv-summary>div{display:grid;grid-template-columns:85% 15%;min-height:clamp(10px,2.3vw,15px);align-items:center}
+.dse-inv-summary b{text-align:right;padding-right:9%;font-weight:700}
+.dse-inv-summary span{text-align:right;padding:0 8% 0 1%;border-left:1px solid #222;height:100%;display:flex;align-items:center;justify-content:flex-end}
+.dse-inv-summary small{font-weight:400;margin-left:9%;font-size:.9em}
+.dse-inv-total,.dse-inv-grand{border-top:1px solid #555}
+.dse-inv-grand{font-size:1.05em}
+.dse-inv-words{font-size:clamp(4px,.95vw,6.5px);font-weight:700;text-transform:uppercase;margin:2.2% 0;flex:0 0 auto}
+.dse-inv-footer{display:grid;grid-template-columns:72% 28%;gap:2%;align-items:start;flex:0 0 auto;min-height:12%}
+.dse-inv-bank{border:1px solid #222;padding:2%;font-size:clamp(4px,.9vw,6px);line-height:1.5;display:flex;flex-direction:column}
+.dse-inv-bank>b{margin-bottom:1%}
+.dse-inv-bank span{white-space:nowrap}
+.dse-inv-bank em{font-style:normal;margin-left:4%}
+.dse-inv-authorise{position:relative;text-align:right;font-size:clamp(4px,.9vw,6px);line-height:1.3;display:flex;flex-direction:column;align-items:flex-end;padding-top:1%}
+.dse-inv-authorise>b{font-size:1.08em}
+.dse-inv-authorise>i{font-style:italic}
+.dse-inv-signature{height:clamp(15px,4vw,27px);width:65%;display:flex;align-items:center;justify-content:flex-end;margin-top:1%}
+.dse-inv-signature img{max-width:100%;max-height:100%;object-fit:contain;display:block}
+.dse-inv-signature>span{font-size:clamp(4px,.8vw,5px);color:#8b5cf6;border:1px dashed #a78bfa;padding:2px}
+.dse-inv-authorise>strong{font-weight:700;margin-top:0}
+.dse-inv-eoe{font-size:clamp(4px,.85vw,5.5px);margin-top:1.5%;flex:0 0 auto}
+.dse-preview-note{max-width:520px}
+
+.dse-size-value{display:inline-flex;align-items:center;gap:5px}
+.dse-size-value input{width:76px;height:32px;border:1px solid #d0d5dd;border-radius:7px;padding:4px 7px;font-size:13px;font-weight:650;color:#344054;background:#fff}
+.dse-size-value input:focus{outline:0;border-color:#8b5cf6;box-shadow:0 0 0 3px rgba(139,92,246,.12)}
+.dse-size-value b{font-size:12px;color:#667085}
+
+/* DSE editor: independent drag position and size controls */
+.dse-inv-authorise{position:relative;overflow:visible}
+.dse-inv-signature{position:relative!important;height:48px!important;width:100%!important;overflow:visible!important;margin:3px 0 1px!important;border:1px dashed #d0d5dd;border-radius:3px;background:rgba(248,250,252,.55);touch-action:none}
+.dse-inv-signature img{display:block;max-width:none!important;max-height:none!important;object-fit:contain;user-select:none;-webkit-user-drag:none}
+.dse-inv-signature>span{font-size:6px!important;color:#98a2b3!important;border:0!important;background:transparent!important}
+.dse-fixed-position{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.dse-fixed-position .secondary-button{font-size:11px;padding:7px 10px;min-height:30px}
+.dse-size-value input{width:82px}
+
+/* Larger, reliable DSE drop zone: drag anywhere within the framed signing area */
+.dse-inv-footer{grid-template-columns:64% 36%!important;gap:2%!important}
+.dse-inv-authorise{min-width:0!important;width:100%!important;align-items:stretch!important;text-align:center!important}
+.dse-inv-authorise>b,.dse-inv-authorise>i,.dse-inv-authorise>strong{text-align:center!important}
+.dse-inv-signature{
+ position:relative!important;
+ display:flex!important;
+ align-items:flex-start!important;
+ justify-content:flex-start!important;
+ width:100%!important;
+ height:78px!important;
+ min-height:78px!important;
+ margin:5px 0 4px!important;
+ border:1.5px dashed #7c8ba1!important;
+ border-radius:5px!important;
+ background:linear-gradient(135deg,#fbfcfe,#f4f7fb)!important;
+ overflow:hidden!important;
+ touch-action:none!important;
+ cursor:crosshair!important;
+ user-select:none!important;
+}
+.dse-inv-signature:after{
+ content:"DRAG SIGNATURE HERE";
+ position:absolute;
+ left:0;right:0;bottom:3px;
+ text-align:center;
+ color:#98a2b3;
+ font-size:5px;
+ letter-spacing:.06em;
+ pointer-events:none;
+}
+.dse-inv-signature img{
+ display:block!important;
+ max-width:100%!important;
+ max-height:100%!important;
+ object-fit:contain!important;
+ pointer-events:none!important;
+}
+.dse-inv-signature>span{font-size:6px!important;color:#667085!important;text-align:center;padding:8px!important;border:0!important}
+.dse-inv-authorise>strong{margin-top:0!important}
+@media(max-width:700px){
+ .dse-inv-footer{grid-template-columns:58% 40%!important}
+ .dse-inv-signature{height:66px!important;min-height:66px!important}
+}
+
+/* Final invoice footer polish: aligned bank block and a clean, precise signature zone */
+.dse-paper.dse-invoice-preview .dse-inv-footer{
+ display:grid!important;
+ grid-template-columns:minmax(0,1fr) minmax(105px,28%)!important;
+ align-items:start!important;
+ gap:14px!important;
+ min-height:0!important;
+ margin-top:2%!important;
+}
+.dse-paper.dse-invoice-preview .dse-inv-bank{
+ min-height:55px!important;
+ box-sizing:border-box!important;
+ padding:7px 9px!important;
+ border:1px solid #333!important;
+ border-radius:0!important;
+ background:#fff!important;
+ font-size:clamp(5px,.9vw,6.5px)!important;
+ line-height:1.65!important;
+}
+.dse-paper.dse-invoice-preview .dse-inv-bank span{
+ display:flex!important;
+ justify-content:space-between!important;
+ gap:8px!important;
+ white-space:normal!important;
+}
+.dse-paper.dse-invoice-preview .dse-inv-bank em{margin-left:auto!important;white-space:nowrap!important}
+.dse-paper.dse-invoice-preview .dse-inv-authorise{
+ width:100%!important;
+ min-width:0!important;
+ padding:2px 2px 0!important;
+ display:flex!important;
+ flex-direction:column!important;
+ align-items:center!important;
+ text-align:center!important;
+ gap:1px!important;
+}
+.dse-paper.dse-invoice-preview .dse-inv-authorise>b,
+.dse-paper.dse-invoice-preview .dse-inv-authorise>i,
+.dse-paper.dse-invoice-preview .dse-inv-authorise>strong{
+ width:100%!important;
+ text-align:center!important;
+ white-space:nowrap!important;
+}
+.dse-paper.dse-invoice-preview .dse-inv-signature{
+ box-sizing:border-box!important;
+ width:100%!important;
+ height:58px!important;
+ min-height:58px!important;
+ margin:4px 0 3px!important;
+ border:1px dashed #98a2b3!important;
+ border-radius:3px!important;
+ background:#fbfcfd!important;
+ overflow:hidden!important;
+ position:relative!important;
+ cursor:move!important;
+ touch-action:none!important;
+}
+.dse-paper.dse-invoice-preview .dse-inv-signature img{
+ max-height:none!important;
+ object-fit:contain!important;
+}
+.dse-paper.dse-invoice-preview .dse-inv-eoe{margin-top:2%!important;font-size:clamp(5px,.85vw,6px)!important}
+
+/* Signature anchor: center-point coordinates, with a predictable default immediately above label */
+.dse-paper.dse-invoice-preview .dse-inv-authorise{gap:0!important}
+.dse-paper.dse-invoice-preview .dse-inv-signature{height:58px!important;min-height:58px!important;margin:3px 0 2px!important;position:relative!important;overflow:hidden!important}
+.dse-paper.dse-invoice-preview .dse-inv-signature img{position:absolute!important;transform:translate(-50%,-50%)!important;max-height:none!important}
+.dse-paper.dse-invoice-preview .dse-inv-authorise>strong{margin-top:0!important;line-height:1.2!important}
+
+/* Smooth DSE signature dragging: pointer movement is painted directly, React state
+   is committed once on pointer release to avoid rerendering the invoice on every move. */
+.dse-paper.dse-invoice-preview .dse-inv-signature{
+ position:relative!important;
+ overflow:hidden!important;
+ cursor:grab!important;
+ touch-action:none!important;
+ user-select:none!important;
+ -webkit-user-select:none!important;
+}
+.dse-paper.dse-invoice-preview .dse-inv-signature:active{cursor:grabbing!important}
+.dse-paper.dse-invoice-preview .dse-inv-signature img{
+ position:absolute!important;
+ display:block!important;
+ max-width:none!important;
+ max-height:none!important;
+ pointer-events:none!important;
+ user-select:none!important;
+ -webkit-user-drag:none!important;
+ will-change:left,top!important;
+}
+
+/* Signature placement is fixed and centred; no drag affordance */
+.dse-paper.dse-invoice-preview .dse-inv-signature{
+ cursor:default!important;
+ touch-action:auto!important;
+}
+.dse-paper.dse-invoice-preview .dse-inv-signature:active{cursor:default!important}
+.dse-paper.dse-invoice-preview .dse-inv-signature img{
+ left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;
+}
+
+/* Keep uploaded DSC artwork clear of the separate Authorised Signatory caption */
+.dse-paper.dse-invoice-preview .dse-inv-authorise{
+ display:flex!important;
+ flex-direction:column!important;
+ align-items:center!important;
+ justify-content:flex-start!important;
+ gap:0!important;
+}
+.dse-paper.dse-invoice-preview .dse-inv-signature{
+ width:100%!important;
+ height:42px!important;
+ min-height:42px!important;
+ margin:5px 0 5px!important;
+ padding:0!important;
+ overflow:hidden!important;
+ display:flex!important;
+ align-items:center!important;
+ justify-content:center!important;
+ box-sizing:border-box!important;
+}
+.dse-paper.dse-invoice-preview .dse-inv-signature img{
+ position:static!important;
+ transform:none!important;
+ width:auto!important;
+ height:auto!important;
+ max-width:100%!important;
+ max-height:100%!important;
+ object-fit:contain!important;
+}
+.dse-paper.dse-invoice-preview .dse-inv-authorise>strong{
+ display:block!important;
+ position:relative!important;
+ margin-top:0!important;
+ line-height:1.25!important;
+ z-index:1!important;
+ background:#fff!important;
+ padding:0 2px!important;
+}
+
+/* Restore a readable signature size while keeping the label clear */
+.dse-paper.dse-invoice-preview .dse-inv-signature{
+ height:58px!important;
+ min-height:58px!important;
+ margin:5px 0 5px!important;
+}
+.dse-paper.dse-invoice-preview .dse-inv-signature img{
+ max-width:100%!important;
+ max-height:58px!important;
+ width:auto!important;
+ height:auto!important;
+ object-fit:contain!important;
+}
+
+/* Preview/PDF signature sizing parity: 1 preview CSS px maps to the same PDF point scale */
+.dse-paper.dse-invoice-preview .dse-inv-signature{
+ height:58px!important;
+ min-height:58px!important;
+ width:100%!important;
+ display:flex!important;
+ align-items:center!important;
+ justify-content:center!important;
+ overflow:hidden!important;
+ position:relative!important;
+}
+.dse-paper.dse-invoice-preview .dse-inv-signature img{
+ position:static!important;
+ left:auto!important;top:auto!important;
+ transform:none!important;
+ width:auto!important;
+ height:auto!important;
+ max-width:180px!important;
+ max-height:58px!important;
+ object-fit:contain!important;
+}
+
+/* Preview uses the same requested width and maximum height as PDF embedding. */
+.dse-paper.dse-invoice-preview .dse-inv-signature img{
+ width:var(--dse-signature-width, 100px)!important;
+ max-width:180px!important;
+ max-height:58px!important;
+ height:auto!important;
+ object-fit:contain!important;
+}
+
+/* Authoritative DSE preview geometry: fixed centre, no drag, independent size. */
+.dse-paper.dse-invoice-preview .dse-inv-signature{
+  position:relative!important;
+  width:100%!important;
+  height:58px!important;
+  min-height:58px!important;
+  margin:5px 0 5px!important;
+  padding:0!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  overflow:hidden!important;
+  border:1px dashed #98a2b3!important;
+  background:#fbfcfd!important;
+  cursor:default!important;
+  touch-action:auto!important;
+}
+.dse-paper.dse-invoice-preview .dse-inv-signature img{
+  position:static!important;
+  left:auto!important;top:auto!important;
+  transform:none!important;
+  display:block!important;
+  width:auto!important;
+  height:auto!important;
+  max-width:180px!important;
+  max-height:58px!important;
+  object-fit:contain!important;
+  margin:0 auto!important;
+  pointer-events:none!important;
+}
+
+/* DSE requested 180px default size; lower it clear of the company text and label */
+.dse-paper.dse-invoice-preview .dse-inv-authorise{padding-top:2px!important;gap:0!important}
+.dse-paper.dse-invoice-preview .dse-inv-signature{
+ height:90px!important;min-height:90px!important;margin:5px 0 5px!important;
+ overflow:visible!important;display:flex!important;align-items:center!important;justify-content:center!important;
+}
+.dse-paper.dse-invoice-preview .dse-inv-signature img{
+ width:180px!important;max-width:180px!important;max-height:90px!important;
+ height:auto!important;object-fit:contain!important;
+}
+.dse-paper.dse-invoice-preview .dse-inv-authorise>strong{margin-top:0!important;line-height:1.25!important}
+
+/* Final DSE footer alignment: keep firm authorisation text unobstructed and
+   position the signature lower with a readable gap before the caption. */
+.dse-paper.dse-invoice-preview .dse-inv-authorise{
+ display:flex!important;
+ flex-direction:column!important;
+ align-items:center!important;
+ justify-content:flex-start!important;
+ gap:0!important;
+}
+.dse-paper.dse-invoice-preview .dse-inv-authorise>b{
+ display:block!important;
+ position:relative!important;
+ z-index:2!important;
+ margin:0 0 2px!important;
+ line-height:1.3!important;
+}
+.dse-paper.dse-invoice-preview .dse-inv-authorise>i{
+ display:block!important;
+ position:relative!important;
+ z-index:2!important;
+ margin:0 0 7px!important;
+ line-height:1.3!important;
+}
+.dse-paper.dse-invoice-preview .dse-inv-signature{
+ height:58px!important;
+ min-height:58px!important;
+ margin:7px 0 7px!important;
+ overflow:hidden!important;
+ display:flex!important;
+ align-items:center!important;
+ justify-content:center!important;
+}
+.dse-paper.dse-invoice-preview .dse-inv-signature img{
+ position:static!important;
+ transform:none!important;
+ width:90px!important;
+ max-width:90px!important;
+ max-height:48px!important;
+ height:auto!important;
+ object-fit:contain!important;
+}
+.dse-paper.dse-invoice-preview .dse-inv-authorise>strong{
+ display:block!important;
+ position:relative!important;
+ z-index:2!important;
+ margin:0!important;
+ line-height:1.3!important;
+ background:#fff!important;
+}
+
+/* Final invoice authorisation column alignment */
+.dse-paper.dse-invoice-preview .dse-inv-footer{
+ grid-template-columns:minmax(0,1fr) minmax(112px,28%)!important;
+ align-items:start!important;
+}
+.dse-paper.dse-invoice-preview .dse-inv-authorise{
+ min-width:112px!important;
+ padding-top:0!important;
+ align-items:center!important;
+ text-align:center!important;
+ overflow:visible!important;
+}
+.dse-paper.dse-invoice-preview .dse-inv-authorise>b{
+ margin:0 0 2px!important;
+ white-space:nowrap!important;
+ font-size:clamp(5px,.95vw,7px)!important;
+}
+.dse-paper.dse-invoice-preview .dse-inv-authorise>i{
+ margin:0 0 5px!important;
+ white-space:nowrap!important;
+ font-size:clamp(4.5px,.85vw,6px)!important;
+}
+.dse-paper.dse-invoice-preview .dse-inv-signature{
+ height:58px!important;min-height:58px!important;
+ margin:3px 0 5px!important;
+}
+.dse-paper.dse-invoice-preview .dse-inv-signature img{
+ width:90px!important;max-width:90px!important;max-height:48px!important;
+}
+.dse-paper.dse-invoice-preview .dse-inv-authorise>strong{
+ margin:0!important;white-space:nowrap!important;
+}
+
+/* Match the supplied printed invoice footer: compact DSE at 60px with
+   firm name/CA caption in the clear space below the invoice table. */
+.dse-paper.dse-invoice-preview .dse-inv-footer{
+ grid-template-columns:minmax(0,1fr) minmax(112px,28%)!important;
+ align-items:start!important;
+ gap:14px!important;
+ margin-top:2%!important;
+}
+.dse-paper.dse-invoice-preview .dse-inv-authorise{
+ min-width:112px!important;
+ display:flex!important;
+ flex-direction:column!important;
+ align-items:center!important;
+ justify-content:flex-start!important;
+ text-align:center!important;
+ gap:0!important;
+ padding-top:0!important;
+}
+.dse-paper.dse-invoice-preview .dse-inv-authorise>b{
+ display:block!important;
+ margin:0 0 2px!important;
+ line-height:1.2!important;
+ white-space:nowrap!important;
+}
+.dse-paper.dse-invoice-preview .dse-inv-authorise>i{
+ display:block!important;
+ margin:0 0 3px!important;
+ line-height:1.2!important;
+ white-space:nowrap!important;
+}
+.dse-paper.dse-invoice-preview .dse-inv-signature{
+ height:42px!important;
+ min-height:42px!important;
+ margin:2px 0 3px!important;
+ overflow:hidden!important;
+ display:flex!important;
+ align-items:center!important;
+ justify-content:center!important;
+}
+.dse-paper.dse-invoice-preview .dse-inv-signature img{
+ position:static!important;
+ left:auto!important;top:auto!important;
+ transform:none!important;
+ width:60px!important;
+ max-width:60px!important;
+ max-height:38px!important;
+ height:auto!important;
+ object-fit:contain!important;
+}
+.dse-paper.dse-invoice-preview .dse-inv-authorise>strong{
+ display:block!important;
+ margin:0!important;
+ line-height:1.2!important;
+ white-space:nowrap!important;
+}
+
+/* Compact, centred authorisation stack to match the supplied invoice footer */
+.dse-paper.dse-invoice-preview .dse-inv-authorise{
+ align-items:center!important;justify-content:flex-start!important;text-align:center!important;gap:0!important;
+}
+.dse-paper.dse-invoice-preview .dse-inv-authorise>b{text-align:center!important;margin:0 0 1px!important}
+.dse-paper.dse-invoice-preview .dse-inv-authorise>i{text-align:center!important;margin:0 0 1px!important}
+.dse-paper.dse-invoice-preview .dse-inv-signature{
+ height:42px!important;min-height:42px!important;margin:0 0 2px!important;
+ align-items:center!important;justify-content:center!important;
+}
+.dse-paper.dse-invoice-preview .dse-inv-authorise>strong{text-align:center!important;margin:0!important}
+
+/* Nudge only the DSE artwork downward inside its existing fixed-height slot.
+   The company text, signature slot, and Authorised Signatory caption stay put. */
+.dse-paper.dse-invoice-preview .dse-inv-signature img{
+ position:relative!important;
+ top:4px!important;
+}
+
+/* Small additional downward nudge of the DSE image only; surrounding text and
+   authorisation label retain their existing layout positions. */
+.dse-paper.dse-invoice-preview .dse-inv-signature img{
+ transform:translateY(3px)!important;
+}
