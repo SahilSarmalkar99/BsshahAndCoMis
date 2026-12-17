@@ -17,6 +17,8 @@ router.get("/next-number", controller.nextAssignmentNumber);
 router.get("/", controller.list);
 router.post("/", controller.create);
 router.patch("/:id", controller.update);
+router.patch("/:id/billing-entity", requirePermission("billing", "update"), controller.changeBillingEntity);
+router.patch("/:id/cancel-bill", requirePermission("billing", "update"), controller.cancelBilling);
 router.patch("/:id/review-expense-voucher", requirePermission("expense-voucher-approval", "update"), controller.reviewExpenseVoucher);
 router.delete("/:id", controller.archive);
 

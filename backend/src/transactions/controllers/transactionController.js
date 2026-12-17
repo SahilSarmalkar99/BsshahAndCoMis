@@ -43,12 +43,16 @@ function scopedPayload(body, type, userId, isCreate = false) {
 
 exports.nextAssignmentNumber = asyncHandler(async (req, res) => {
   const year = Number(req.query.year) || new Date().getFullYear();
-  const sequence = await Sequence.findById(`assignment-registration-${year}`).lean();
-  const nextNumber = Number(sequence?.value || 0) + 1;
-  res.json({
-    success: true,
-    data: { year, number: nextNumber, referenceNo: `${year}ASGN/${String(nextNumber).padStart(6, "0")}` }
-  });
+  const type = String(req.params.transactionType || "");
+  const isBilling = type === "billing";
+  const sequenceKey = isBilling ? `billing-${year}` : `assignment-registration-${year}`;
+  const sequence = await Sequence.findById(sequenceKey).lean();
+  const latest = isBilling ? await TransactionRecord.findOne({ transactionType: "billing", billYear: year }).sort({ billNumber: -1 }).select("billNumber").lean() : null;
+  const nextNumber = Math.max(Number(sequence?.value || 0), Number(latest?.billNumber || 0)) + 1;
+  const referenceNo = isBilling
+    ? `${year}BILL/${String(nextNumber).padStart(6, "0")}`
+    : `${year}ASGN/${String(nextNumber).padStart(6, "0")}`;
+  res.json({ success: true, data: { year, number: nextNumber, referenceNo } });
 });
 
 exports.list = asyncHandler(async (req, res) => {
@@ -135,7 +139,11 @@ exports.create = asyncHandler(async (req, res) => {
     payload.billingFrequency = ["MONTHLY", "QUARTERLY", "CUSTOM"].includes(String(req.body.billingFrequency||"CUSTOM").toUpperCase()) ? String(req.body.billingFrequency||"CUSTOM").toUpperCase() : "CUSTOM";
     if (!payload.client || !payload.assignment) return res.status(400).json({ success:false, message:"Select a client and assignment before generating a bill." });
     const year = new Date(payload.transactionDate || Date.now()).getFullYear();
-    const sequence = await Sequence.findOneAndUpdate({ _id:`billing-${year}` }, { $inc:{value:1} }, { new:true, upsert:true, setDefaultsOnInsert:true });
+    const sequenceKey = `billing-${year}`;
+    const latestBill = await TransactionRecord.findOne({ transactionType:"billing", billYear:year }).sort({ billNumber:-1 }).select("billNumber").lean();
+    try { await Sequence.updateOne({ _id:sequenceKey }, { $max:{ value:Number(latestBill?.billNumber || 0) } }, { upsert:true }); }
+    catch (error) { if (error.code !== 11000) throw error; await Sequence.updateOne({ _id:sequenceKey }, { $max:{ value:Number(latestBill?.billNumber || 0) } }); }
+    const sequence = await Sequence.findOneAndUpdate({ _id:sequenceKey }, { $inc:{value:1} }, { new:true, upsert:true, setDefaultsOnInsert:true });
     payload.billYear = year; payload.billNumber = sequence.value;
     payload.referenceNo = `${year}BILL/${String(sequence.value).padStart(6,"0")}`;
     payload.title = `Billing ${payload.referenceNo}`;
@@ -234,6 +242,49 @@ exports.update = asyncHandler(async (req, res) => {
   ).populate("assignmentStatusHistory.changedBy", "name email");
   if (!data) return res.status(404).json({ success: false, message: "Transaction not found" });
   res.json({ success: true, message: "Transaction updated", data });
+});
+
+exports.changeBillingEntity = asyncHandler(async (req, res) => {
+  const bill = await TransactionRecord.findOne({ _id:req.params.id, transactionType:"billing" });
+  if (!bill) return res.status(404).json({ success:false, message:"Bill not found." });
+  if (bill.status === "CANCELLED") return res.status(400).json({ success:false, message:"A cancelled bill cannot be changed." });
+  const newEntityId = String(req.body.billingEntity || req.body.client || "").trim();
+  if (!newEntityId) return res.status(400).json({ success:false, message:"Select the billing entity." });
+  if (String(bill.billingEntity || bill.client || "") === newEntityId) return res.json({ success:true, data:bill, message:"The selected entity is already assigned." });
+  const Client = require("../../master/models/clientSchema");
+  const assignment = await TransactionRecord.findById(bill.assignment).select("client").lean();
+  const [assignmentClient, newClient] = await Promise.all([
+    Client.findById(assignment?.client).select("clientType"),
+    Client.findById(newEntityId).select("name clientType")
+  ]);
+  if (!newClient || !assignmentClient || !assignmentClient.clientType || String(assignmentClient.clientType) !== String(newClient.clientType)) {
+    return res.status(400).json({ success:false, message:"Choose an entity from the same Group Company as the assignment client." });
+  }
+  const oldEntity = bill.billingEntity || bill.client || null;
+  const narrationSnapshot = String(bill.narration || bill.description || "");
+  bill.billingAuditHistory.push({ action:"ENTITY_CHANGED", oldEntity, newEntity:newEntityId, narration:narrationSnapshot, changedBy:req.user._id, changedAt:new Date() });
+  bill.billingEntity = newEntityId;
+  bill.client = newEntityId;
+  bill.updatedBy = req.user._id;
+  await bill.save();
+  const updated = await TransactionRecord.findById(bill._id).populate("client","name clientType").populate("billingEntity","name").populate("billingAuditHistory.changedBy","name email");
+  res.json({ success:true, message:"Billing entity updated. Narration was retained.", data:updated });
+});
+
+exports.cancelBilling = asyncHandler(async (req, res) => {
+  const bill = await TransactionRecord.findOne({ _id:req.params.id, transactionType:"billing" });
+  if (!bill) return res.status(404).json({ success:false, message:"Bill not found." });
+  if (bill.status === "CANCELLED") return res.status(400).json({ success:false, message:"This bill is already cancelled." });
+  const reason = String(req.body.reason || "").trim();
+  if (!reason) return res.status(400).json({ success:false, message:"Enter a cancellation reason for the audit trail." });
+  bill.billingAuditHistory.push({ action:"BILL_CANCELLED", oldEntity:bill.billingEntity || bill.client || null, newEntity:bill.billingEntity || bill.client || null, narration:String(bill.narration || bill.description || ""), reason, changedBy:req.user._id, changedAt:new Date() });
+  bill.status = "CANCELLED";
+  bill.billingCancelledAt = new Date();
+  bill.billingCancelledBy = req.user._id;
+  bill.billingCancellationReason = reason;
+  bill.updatedBy = req.user._id;
+  await bill.save();
+  res.json({ success:true, message:"Bill cancelled and retained in the register for audit.", data:bill });
 });
 
 exports.archive = asyncHandler(async (req, res) => {

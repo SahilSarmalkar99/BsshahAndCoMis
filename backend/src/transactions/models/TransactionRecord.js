@@ -39,6 +39,18 @@ const TransactionRecordSchema = new Schema({
   // Billing header and itemized bill details
   billYear: { type: Number, default: null, index: true },
   billNumber: { type: Number, default: null },
+  billingCancelledAt: { type: Date, default: null },
+  billingCancelledBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
+  billingCancellationReason: { type: String, trim: true, default: "" },
+  billingAuditHistory: { type: [{
+    action: { type: String, enum: ["ENTITY_CHANGED", "BILL_CANCELLED"], required: true },
+    oldEntity: { type: Schema.Types.ObjectId, ref: "Client", default: null },
+    newEntity: { type: Schema.Types.ObjectId, ref: "Client", default: null },
+    narration: { type: String, trim: true, default: "" },
+    reason: { type: String, trim: true, default: "" },
+    changedBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
+    changedAt: { type: Date, default: Date.now }
+  }], default: [] },
   billCopy: { type: String, enum: ["RECIPIENT", "SUPPLIER"], default: "RECIPIENT" },
 
   currencyCode: { type: String, trim: true, default: "INR" },

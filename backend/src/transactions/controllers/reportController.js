@@ -82,7 +82,7 @@ function groupRows(rows, keyFn, labelKey, amountFn) {
 function response(res, title, description, columns, rows, extras = {}) {
   return res.json({ success: true, data: { title, description, columns, rows, totalRecords: rows.length, ...extras } });
 }
-async function availableFilters(user) {
+async function availableFilters(user, reportKey) {
   const canReadEmployees = user.role === "ADMIN" || user.permissions?.some(p => p.module === "employees" && p.actions?.includes("read"));
   const canReadClients = user.role === "ADMIN" || user.permissions?.some(p => p.module === "clients" && p.actions?.includes("read"));
   const [employees, clients] = await Promise.all([
@@ -132,10 +132,14 @@ exports.getReport = asyncHandler(async (req, res) => {
     };
     if (clientId) {
       if (transactionType === "expense-voucher") query["voucherLines.customer"] = clientId;
-      else query.client = clientId;
+      else if (["sales-register-clientwise","sales-register-subassignmentwise"].includes(reportKey)) {
+        query.$and = [...(query.$and || []), { $or: [{ client: clientId }, { billingEntity: clientId }] }];
+      } else query.client = clientId;
     }
     if (scopeEmployee) query.employee = scopeEmployee;
-    if (isPartner) query.$or = [{ assignedPartner: req.user._id }, { responsiblePartner: req.user._id }];
+    if (isPartner) {
+      query.$and = [...(query.$and || []), { $or: [{ assignedPartner: req.user._id }, { responsiblePartner: req.user._id }] }];
+    }
     if (status !== "ALL") {
       if (reportKey === "pending-approval-list") query.approvalStatus = status;
       else query.status = status;
@@ -156,7 +160,7 @@ exports.getReport = asyncHandler(async (req, res) => {
       .populate("thirdParty","name").populate("createdBy","name").populate("voucherApprovedBy","name").populate("assignedPartner","name")
       .populate("responsiblePartner","name").populate("responsibleManager","name")
       .populate("assignment","referenceNo title").populate("billingEntity","name").populate("voucherLines.accountHead","name")
-      .populate("voucherLines.customer","name").populate("assignmentStatusHistory.changedBy","name email").sort({ transactionDate: -1, createdAt: -1 }).limit(3000).lean();
+      .populate("voucherLines.customer","name").populate("assignmentStatusHistory.changedBy","name email").populate("billingCancelledBy","name email").populate("billingAuditHistory.oldEntity","name").populate("billingAuditHistory.newEntity","name").populate("billingAuditHistory.changedBy","name email").sort({ transactionDate: -1, createdAt: -1 }).limit(3000).lean();
 
     if (reportKey === "assignment-register") {
       columns = [
@@ -249,7 +253,9 @@ exports.getReport = asyncHandler(async (req, res) => {
         {key:"partner",label:"PARTNER NAME"},{key:"narration",label:"NARRATION"},
         {key:"invoiceAmount",label:"INV.AMOUNT"},{key:"pocketExpense",label:"POKET EXPN"},
         {key:"sgst",label:"SGST"},{key:"cgst",label:"CGST"},{key:"igst",label:"IGST"},
-        {key:"netAmount",label:"Net Amount"}
+        {key:"netAmount",label:"Net Amount"},{key:"billStatus",label:"BILL STATUS"},
+        {key:"entityChangeHistory",label:"ENTITY CHANGE HISTORY"},{key:"cancellationReason",label:"CANCELLATION REASON"},
+        {key:"cancelledAt",label:"CANCELLED AT",type:"date"},{key:"cancelledBy",label:"CANCELLED BY"}
       ];
       records.forEach(r => {
         const taxes = r.taxBreakdown || [];
@@ -263,7 +269,12 @@ exports.getReport = asyncHandler(async (req, res) => {
           financialYear:r.financialYear||"",partner:name(r.responsiblePartner)||name(r.assignedPartner),
           narration:r.description||r.remarks||r.title||"",invoiceAmount:money(r.taxableAmount),
           pocketExpense:money(r.outOfPocketExpense),sgst:taxByName("SGST"),cgst:taxByName("CGST"),
-          igst:taxByName("IGST"),netAmount:money(r.netAmount||r.amountReceivable)
+          igst:taxByName("IGST"),netAmount:money(r.netAmount||r.amountReceivable),
+          billStatus:r.status||"—",
+          entityChangeHistory:(r.billingAuditHistory||[]).filter(h=>h.action==="ENTITY_CHANGED").map(h=>`${h.oldEntity?.name||"—"} → ${h.newEntity?.name||"—"} (${dateText(h.changedAt)})`).join(" | "),
+          cancellationReason:r.billingCancellationReason||"",
+          cancelledAt:dateText(r.billingCancelledAt),
+          cancelledBy:r.billingCancelledBy?.name||""
         });
       });
     } else if (reportKey === "sales-register-subassignmentwise") {
@@ -274,7 +285,10 @@ exports.getReport = asyncHandler(async (req, res) => {
         {key:"assignmentNo",label:"ASSIGNEMENT NO."},{key:"assignmentName",label:"ASSIGNEMENT NAME"},
         {key:"financialYear",label:"FIN YEAR"},{key:"feeAmount",label:"FEE AMOUNT"},
         {key:"ope",label:"OPE."},{key:"sgst",label:"SGST"},{key:"cgst",label:"CGST"},
-        {key:"igst",label:"IGST"},{key:"netAmount",label:"Net Amount"}
+        {key:"igst",label:"IGST"},{key:"netAmount",label:"Net Amount"},
+        {key:"billStatus",label:"BILL STATUS"},{key:"entityChangeHistory",label:"ENTITY CHANGE HISTORY"},
+        {key:"cancellationReason",label:"CANCELLATION REASON"},{key:"cancelledAt",label:"CANCELLED AT",type:"date"},
+        {key:"cancelledBy",label:"CANCELLED BY"}
       ];
       records.forEach(r => {
         const taxes = r.taxBreakdown || [];
@@ -288,7 +302,9 @@ exports.getReport = asyncHandler(async (req, res) => {
           assignmentName:r.billingSubActivity||r.billingActivity||r.subAssignment||r.title||"",
           financialYear:r.financialYear||"",feeAmount:money(r.taxableAmount),ope:money(r.outOfPocketExpense),
           sgst:taxByName("SGST"),cgst:taxByName("CGST"),igst:taxByName("IGST"),
-          netAmount:money(r.netAmount||r.amountReceivable)
+          netAmount:money(r.netAmount||r.amountReceivable),billStatus:r.status||"—",
+          entityChangeHistory:(r.billingAuditHistory||[]).filter(h=>h.action==="ENTITY_CHANGED").map(h=>`${h.oldEntity?.name||"—"} → ${h.newEntity?.name||"—"} (${dateText(h.changedAt)})`).join(" | "),
+          cancellationReason:r.billingCancellationReason||"",cancelledAt:dateText(r.billingCancelledAt),cancelledBy:r.billingCancelledBy?.name||""
         });
       });
     } else if (reportKey === "expense-summary-report") {
@@ -413,7 +429,12 @@ exports.getReport = asyncHandler(async (req, res) => {
 
   let finalRows = matchesSearch(rows, search);
   if (reportKey === "leave-register-employeewise" && status !== "ALL") finalRows = finalRows.filter(r => r.status === status);
-  return response(res,title,description,columns,finalRows,{ filters: await availableFilters(req.user) });
+  if (reportKey === "sales-register-clientwise") {
+    if (status !== "ALL") finalRows = finalRows.filter(r => String(r.billStatus || "").toUpperCase() === String(status).toUpperCase());
+    if (fromDate) finalRows = finalRows.filter(r => r.invoiceDate && r.invoiceDate >= fromDate);
+    if (toDate) finalRows = finalRows.filter(r => r.invoiceDate && r.invoiceDate <= toDate);
+  }
+  return response(res,title,description,columns,finalRows,{ filters: await availableFilters(req.user, reportKey) });
 });
 
 
@@ -500,8 +521,8 @@ function makeReportWorkbook(reportKey, report, query={}) {
   const widths = headers.map((h,i)=>({wch:Math.max(12,Math.min(30,String(h).length+5))}));
   if(reportKey==="expense-register") [12,19,20,22,30,26,22,20,15,18,18,15].forEach((w,i)=>widths[i]={wch:w});
   if(reportKey==="petty-cash-register"||reportKey==="petty-cash-register-employeewise") [13,19,22,28,26,22,20,15,15,17].forEach((w,i)=>widths[i]={wch:w});
-  if(reportKey==="sales-register-clientwise") [17,14,24,20,16,18,15,28,20,28,14,22,30,16,16,14,14,14,17].forEach((w,i)=>widths[i]={wch:w});
-  if(reportKey==="sales-register-subassignmentwise") [17,14,24,20,18,22,20,28,14,16,14,14,14,14,17].forEach((w,i)=>widths[i]={wch:w});
+  if(reportKey==="sales-register-clientwise") [17,14,24,20,16,18,15,28,20,28,14,22,30,16,16,14,14,14,17,14,36,28,16,20].forEach((w,i)=>widths[i]={wch:w});
+  if(reportKey==="sales-register-subassignmentwise") [17,14,24,20,18,22,20,28,14,16,14,14,14,14,17,14,36,28,16,20].forEach((w,i)=>widths[i]={wch:w});
   ws["!merges"]=merges;
   ws["!cols"]=widths;
   ws["!rows"]=[{hpt:24},{hpt:22},{hpt:8},{hpt:30},...((summary||pettyCash)?[{hpt:26}]:[])];

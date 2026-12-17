@@ -159,10 +159,11 @@ async function makeInvoicePdf(bill,signature,placement){
    const image=signature.type==="image/png"?await pdf.embedPng(signature.bytes):await pdf.embedJpg(signature.bytes);
    const ratio=image.width/image.height;
    const pdfPointsPerPreviewPixel=595.28/420;
-   const drawW=60*pdfPointsPerPreviewPixel;
+   const drawW=Math.max(40,Math.min(140,Number(placement?.width)||60))*pdfPointsPerPreviewPixel;
    const drawH=drawW/ratio;
-   const x=478-drawW/2;
-   const y=35;
+   const x=Math.max(0,Math.min(595.28-drawW,(Number(placement?.x)||75)/100*595.28));
+   const topY=Math.max(0,Math.min(841.89-drawH,(Number(placement?.y)||92)/100*841.89));
+   const y=841.89-topY-drawH;
    page.drawImage(image,{x,y,width:drawW,height:drawH});
   }catch(err){throw new Error("The signature image could not be embedded. Please upload a valid PNG or JPG.");}
  }
@@ -171,13 +172,42 @@ async function makeInvoicePdf(bill,signature,placement){
  return {bytes:await pdf.save(),filename};
 }
 export default function BillingPdfGenerationPage(){
- const {user}=useAuth();const previewRef=useRef(null);const [bills,setBills]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[from,setFrom]=useState(today()),[to,setTo]=useState(today()),[search,setSearch]=useState(""),[selected,setSelected]=useState([]),[busy,setBusy]=useState(false),[mode,setMode]=useState("IMAGE"),[signature,setSignature]=useState(null),[signatureName,setSignatureName]=useState(""),[placement,setPlacement]=useState({x:50,y:50,width:60});
+ const {user}=useAuth();const previewRef=useRef(null);const signatureDragRef=useRef(null);const [bills,setBills]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[from,setFrom]=useState(today()),[to,setTo]=useState(today()),[search,setSearch]=useState(""),[selected,setSelected]=useState([]),[busy,setBusy]=useState(false),[mode,setMode]=useState("IMAGE"),[signature,setSignature]=useState(null),[signatureName,setSignatureName]=useState(""),[placement,setPlacement]=useState({x:75,y:92,width:60});
  const load=async()=>{setLoading(true);setError("");try{const r=await api.get("/transactions/billing",{params:{status:"ALL",limit:200}});setBills(r.data.data||[]);}catch(e){setError(e.response?.data?.message||"Unable to load billing records.");}finally{setLoading(false);}};
  useEffect(()=>{load();},[]);
  const visible=useMemo(()=>bills.filter(b=>{const d=new Date(b.transactionDate||b.createdAt).toISOString().slice(0,10);const c=b.client?.name||"",a=b.assignment?.assignmentType||b.assignment?.title||b.title||"";return d>=from&&d<=to&&(!search||`${b.referenceNo} ${c} ${a}`.toLowerCase().includes(search.toLowerCase()));}),[bills,from,to,search]);
  const toggle=id=>setSelected(v=>v.includes(id)?v.filter(x=>x!==id):[...v,id]);
  const selectAll=()=>setSelected(visible.every(b=>selected.includes(b._id))?selected.filter(id=>!visible.some(b=>b._id===id)):[...new Set([...selected,...visible.map(b=>b._id)])]);
  const readSignature=async file=>{if(!file)return;if(!["image/png","image/jpeg"].includes(file.type)){setError("Signature image must be PNG or JPG.");return;}setSignature({type:file.type,bytes:new Uint8Array(await file.arrayBuffer()),previewUrl:URL.createObjectURL(file)});setSignatureName(file.name);setError("");};
+ const beginStampDrag=e=>{
+  if(!signature||!previewRef.current)return;
+  e.preventDefault();
+  const page=previewRef.current,stamp=e.currentTarget,stampRect=stamp.getBoundingClientRect();
+  signatureDragRef.current={pointerId:e.pointerId,offsetX:e.clientX-stampRect.left,offsetY:e.clientY-stampRect.top,x:placement.x,y:placement.y};
+  page.setPointerCapture(e.pointerId);
+ };
+ const moveStampDrag=e=>{
+  const drag=signatureDragRef.current,page=previewRef.current;
+  if(!drag||drag.pointerId!==e.pointerId||!page)return;
+  const stamp=page.querySelector(".dse-draggable-stamp");if(!stamp)return;
+  const rect=page.getBoundingClientRect(),w=stamp.getBoundingClientRect().width,h=stamp.getBoundingClientRect().height;
+  const maxX=Math.max(0,100-w/rect.width*100),maxY=Math.max(0,100-h/rect.height*100);
+  const x=Math.max(0,Math.min(maxX,(e.clientX-rect.left-drag.offsetX)/rect.width*100));
+  const y=Math.max(0,Math.min(maxY,(e.clientY-rect.top-drag.offsetY)/rect.height*100));
+  stamp.style.left=`${x}%`;stamp.style.top=`${y}%`;drag.x=x;drag.y=y;
+ };
+ const endStampDrag=e=>{
+  const drag=signatureDragRef.current;if(!drag||drag.pointerId!==e.pointerId)return;
+  setPlacement(p=>({...p,x:drag.x,y:drag.y}));signatureDragRef.current=null;
+  if(previewRef.current?.hasPointerCapture(e.pointerId))previewRef.current.releasePointerCapture(e.pointerId);
+ };
+ const dropSignatureFile=async e=>{
+  e.preventDefault();const file=e.dataTransfer?.files?.[0];if(!file)return;
+  if(!["image/png","image/jpeg"].includes(file.type)){setError("Drop a PNG or JPG DSE image onto the invoice.");return;}
+  const rect=previewRef.current?.getBoundingClientRect();
+  if(rect)setPlacement(p=>({...p,x:Math.max(0,Math.min(90,(e.clientX-rect.left)/rect.width*100-7)),y:Math.max(0,Math.min(94,(e.clientY-rect.top)/rect.height*100-3))}));
+  await readSignature(file);
+ };
  const download=async()=>{const chosen=bills.filter(b=>selected.includes(b._id));if(!chosen.length)return;setBusy(true);setError("");try{const output=[];for(const b of chosen){const p=await makeInvoicePdf(b,mode==="IMAGE"?signature:null,placement);output.push({name:`${p.filename}${mode==="IMAGE"&&signature?"-Signed":""}.pdf`,bytes:p.bytes});}const blob=zipFiles(output),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=`Billing-PDFs-${from}-to-${to}${mode==="IMAGE"&&signature?"-Signed":""}.zip`;a.click();URL.revokeObjectURL(url);}catch(e){setError(e.message||"Unable to generate PDFs.");}finally{setBusy(false);}};
  const [certName,setCertName]=useState("");
  const previewBill=visible.find(b=>selected.includes(b._id))||visible[0]||{};
@@ -205,7 +235,9 @@ export default function BillingPdfGenerationPage(){
    <div className="dse-upload-row"><label className="dse-upload-control"><ImagePlus size={17}/><span>{signatureName||"Upload authorised signature (PNG or JPG)"}</span><input type="file" accept="image/png,image/jpeg" onChange={e=>readSignature(e.target.files?.[0])}/></label><span className="dse-help">Upload a clear signature image with a transparent or white background.</span></div>
    <div className="dse-editor-grid">
     <div className="dse-preview-column"><div className="dse-preview-heading"><b>Invoice placement preview</b><span>Fixed position above Authorised Signatory</span></div>
-     <div className="dse-paper dse-invoice-preview" ref={previewRef}>
+     <div className="dse-paper dse-invoice-preview" ref={previewRef}
+      onPointerMove={moveStampDrag} onPointerUp={endStampDrag} onPointerCancel={endStampDrag}
+      onDragOver={e=>e.preventDefault()} onDrop={dropSignatureFile}>
       <div className="dse-inv-header">
        <div className="dse-inv-firm"><b>B. S. Shah &amp; Co.</b><strong>Chartered Accountants</strong><span>203, Crystal Tower,</span><span>75, Gundavali Road No.3,</span><span>Off. Sir M.V. Road, Andheri (East),</span><span>Mumbai - 400 069.</span></div>
        <div className="dse-inv-contact">{[["Telephones","40028484/85/86"],["Email","cam@bsshahco.com"],["PAN","AABFB1009R"],["GSTIN.","27AABFB1009R1ZG"],["MSME No.","UDYAM-MH-18-0156852"],["SAC","998231 Corporate Tax consultancy"]].map(([k,v])=><div key={k}><b>{k}</b><span>: {v}</span></div>)}</div>
@@ -221,12 +253,15 @@ export default function BillingPdfGenerationPage(){
        <div className="dse-inv-summary"><div><b>+ Out of Pocket Expenses</b><span>{previewMoney(previewPocket)}</span></div><div><b>Total Value</b><span>{previewMoney(previewTaxable)}</span></div>{previewTaxRows.map((t,i)=><div key={i}><b>+ {String(t.name||"GST").toUpperCase()} <small>{Number(t.rate||0).toFixed(2)} %</small></b><span>{previewMoney(t.amount)}</span></div>)}<div className="dse-inv-total"><b>Total Tax</b><span>{previewMoney(previewTax)}</span></div><div><b>Tax subject to Reverse Charge</b><span>Nil</span></div><div className="dse-inv-grand"><b>Total Invoice Amount</b><span>{previewMoney(previewTotal)}</span></div></div>
       </div>
       <div className="dse-inv-words">RUPEES {previewTotal.toLocaleString("en-IN",{maximumFractionDigits:0})} ONLY</div>
-      <div className="dse-inv-footer"><div className="dse-inv-bank"><b>Our Bank Details :</b><span>Bank Name : &nbsp; HDFC Bank <em>Branch : &nbsp; Andheri (E)</em></span><span>Account No. : &nbsp; 00862020000449 <em>IFSC Code : &nbsp; HDFC0000086</em></span></div><div className="dse-inv-authorise"><b>For B. S. Shah &amp; Co.</b><i>Chartered Accountants</i><div className="dse-inv-signature">{signature?<img src={signature.previewUrl} alt="Digital signature preview" draggable="false" style={{position:"absolute",left:"50%",top:"50%",transform:"translate(-50%,-50%)",width:`${Math.max(40,Math.min(140,Number(placement.width)||60))}px`,height:"auto",maxWidth:"140px",maxHeight:"58px", "--dse-signature-width":`${Math.max(40,Math.min(140,Number(placement.width)||60))}px`,objectFit:"contain",pointerEvents:"none",userSelect:"none"}}/>:<span>Signature preview</span>}</div><strong>Authorised Signatory</strong></div></div>
+      <div className="dse-inv-footer"><div className="dse-inv-bank"><b>Our Bank Details :</b><span>Bank Name : &nbsp; HDFC Bank <em>Branch : &nbsp; Andheri (E)</em></span><span>Account No. : &nbsp; 00862020000449 <em>IFSC Code : &nbsp; HDFC0000086</em></span></div><div className="dse-inv-authorise"><b>For B. S. Shah &amp; Co.</b><i>Chartered Accountants</i><div className="dse-inv-signature" aria-label="DSE placement area"></div><strong>Authorised Signatory</strong></div></div>
       <div className="dse-inv-eoe">E. &amp; O. E.</div>
-     </div><p className="dse-preview-note">Preview uses selected invoice data and the same B. S. Shah & Co. invoice structure as the generated PDF.</p>
+      {signature&&<img className="dse-draggable-stamp" src={signature.previewUrl} alt="Drag digital signature stamp to position" draggable="false"
+       onPointerDown={beginStampDrag}
+       style={{left:`${placement.x}%`,top:`${placement.y}%`,width:`${Math.max(40,Math.min(140,Number(placement.width)||60))}px`}}/>}
+     </div><p className="dse-preview-note">Upload a DSE image or drop it directly onto the invoice, then drag the stamp to the required position. The same placement is applied to every selected PDF.</p>
     </div>
-    <div className="dse-controls"><div className="dse-fixed-position"><b>Signature placement</b><p>The signature is automatically centred directly above the Authorised Signatory label. Its position is fixed for consistent invoices.</p></div>
-     <div className="dse-size-control"><label htmlFor="dse-signature-width"><span>Signature size</span><span className="dse-size-value"><input id="dse-signature-width" type="number" min="40" max="140" step="1" value={Math.round(placement.width)} onChange={e=>{const value=Number(e.target.value);if(Number.isFinite(value))setPlacement(p=>({...p,width:Math.max(40,Math.min(140,value))}));}}/> <b>px</b></span></label><input aria-label="Adjust signature size" type="range" min="40" max="140" value={placement.width} onChange={e=>setPlacement(p=>({...p,width:Number(e.target.value)}))}/><small>Enter an exact size in pixels or use the slider. Position is fixed. Adjust the width here; height scales proportionally.</small></div>
+    <div className="dse-controls"><div className="dse-fixed-position"><b>Signature placement</b><p>Upload or drop your DSE image, then drag it anywhere on the invoice preview. The final PDF uses the same position.</p></div>
+     <div className="dse-size-control"><label htmlFor="dse-signature-width"><span>Signature size</span><span className="dse-size-value"><input id="dse-signature-width" type="number" min="40" max="140" step="1" value={Math.round(placement.width)} onChange={e=>{const value=Number(e.target.value);if(Number.isFinite(value))setPlacement(p=>({...p,width:Math.max(40,Math.min(140,value))}));}}/> <b>px</b></span></label><input aria-label="Adjust signature size" type="range" min="40" max="140" value={placement.width} onChange={e=>setPlacement(p=>({...p,width:Number(e.target.value)}))}/><small>Enter an exact size in pixels or use the slider. Drag the DSE stamp on the invoice preview to position it. Adjust its width here; height scales proportionally.</small><button type="button" className="secondary-button" onClick={()=>setPlacement(p=>({...p,x:75,y:92}))}>Reset position</button></div>
      <div className="dse-selected-info"><ShieldCheck size={17}/><span>This fixed placement will be applied consistently to all <b>{selected.length} selected invoices</b>.</span></div>
     </div>
    </div>

@@ -111,8 +111,9 @@ export default function ReportsPage() {
         <label><span>To</span><input aria-label="To date" type="date" value={toDate} onChange={e => setToDate(e.target.value)}/></label>
         {filters.employees?.length > 0 && <select aria-label="Filter by employee" value={employeeId} onChange={e => setEmployeeId(e.target.value)}><option value="">All employees</option>{filters.employees.map(item => <option key={item.id} value={item.id}>{item.name}{item.code ? ` · ${item.code}` : ""}</option>)}</select>}
         {filters.clients?.length > 0 && <select aria-label="Filter by client" value={clientId} onChange={e => setClientId(e.target.value)}><option value="">All clients</option>{filters.clients.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select>}
-        <select aria-label="Filter by status" value={status} onChange={e => setStatus(e.target.value)}><option value="ALL">All statuses</option><option value="PENDING">Pending</option><option value="APPROVED">Approved</option><option value="REJECTED">Rejected</option><option value="OPEN">Open</option><option value="CLOSED">Closed</option><option value="COMPLETED">Completed</option></select>
+        <select aria-label="Filter by status" value={status} onChange={e => setStatus(e.target.value)}><option value="ALL">All statuses</option><option value="PENDING">Pending</option><option value="APPROVED">Approved</option><option value="REJECTED">Rejected</option><option value="OPEN">Open</option><option value="CLOSED">Closed</option><option value="COMPLETED">Completed</option><option value="CANCELLED">Cancelled</option></select>
         <button className="icon-button" onClick={load} title="Refresh report"><RefreshCw size={16}/></button>
+        {reportKey === "sales-register-clientwise" && <button className="secondary-button" onClick={() => { setFromDate(""); setToDate(""); setClientId(""); setStatus("ALL"); setSearch(""); }} title="Clear all report filters">Clear filters</button>}
       </div>
     </div>
     <div className="reports-filter-hint"><span className="reports-live-dot"/> Filters apply automatically when changed.</div>

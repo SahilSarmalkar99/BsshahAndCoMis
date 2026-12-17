@@ -23,7 +23,7 @@ export default function ExpenseVoucherPage(){
  const {moduleKey}=useParams(); const {user}=useAuth();
  const approval=moduleKey==="expense-voucher-approval";
  const [records,setRecords]=useState([]),[employees,setEmployees]=useState([]),[suppliers,setSuppliers]=useState([]),[heads,setHeads]=useState([]),[clients,setClients]=useState([]),[assignments,setAssignments]=useState([]);
- const [form,setForm]=useState(blank()),[expanded,setExpanded]=useState({}),[modal,setModal]=useState(false),[editing,setEditing]=useState(null),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[search,setSearch]=useState(""),[error,setError]=useState(""),[remarks,setRemarks]=useState({});
+ const [form,setForm]=useState(blank()),[expanded,setExpanded]=useState({}),[modal,setModal]=useState(false),[editing,setEditing]=useState(null),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[search,setSearch]=useState(""),[error,setError]=useState(""),[remarks,setRemarks]=useState({});const [createdFrom,setCreatedFrom]=useState(today()),[createdTo,setCreatedTo]=useState(today()),[allCreatedDates,setAllCreatedDates]=useState(false);
  const canRead=(key)=>user?.role==="ADMIN"||user?.permissions?.some(p=>p.module===key&&p.actions?.includes("read"));
  const canCreate=user?.role==="ADMIN"||user?.permissions?.some(p=>p.module==="expense-voucher"&&p.actions?.includes("create"));
  const canUpdate=user?.role==="ADMIN"||user?.permissions?.some(p=>p.module==="expense-voucher"&&p.actions?.includes("update"));
@@ -45,10 +45,21 @@ export default function ExpenseVoucherPage(){
 travelDetails:form.travelDetails.map(x=>({...x,client:x.client||null})).filter(x=>Object.values(x).some(v=>String(v||"").trim())),
 voucherProofPath:form.voucherProofPath.trim()};if(editing)await api.patch(`/transactions/expense-voucher/${editing._id}`,payload);else await api.post("/transactions/expense-voucher",payload);setModal(false);await load();}catch(e){setError(e.response?.data?.message||"Unable to save voucher.");}finally{setSaving(false);}};
  const review=async(r,decision)=>{try{await api.patch(`/transactions/expense-voucher-approval/${r._id}/review-expense-voucher`,{decision,remarks:remarks[r._id]||""});await load();}catch(e){setError(e.response?.data?.message||"Unable to review voucher.");}};
- const filtered=records.filter(r=>JSON.stringify(r).toLowerCase().includes(search.toLowerCase()));
+ const filtered=records.filter(r=>{
+  const created=String(r.createdAt||r.updatedAt||r.transactionDate||"").slice(0,10);
+  const inDate=allCreatedDates||(created&&created>=createdFrom&&created<=createdTo);
+  return inDate&&JSON.stringify(r).toLowerCase().includes(search.toLowerCase());
+ });
  return <div className="page-enter expense-voucher-page">
   <div className="page-heading"><div><div className="eyebrow dark"><span/> TRANSACTIONS / FINANCE</div><h1>{approval?"Expense Voucher Approval":"Expense Voucher"}</h1><p>{approval?"Review submitted expense vouchers, verify supporting line details and approve or reject payments.":"Create and maintain employee and third-party expense vouchers with account-wise line items."}</p></div>{!approval&&canCreate&&<button className="primary-button" onClick={openNew}><Plus size={17}/> New voucher</button>}</div>
   <div className="workflow-toolbar"><div className="search-box"><Search size={16}/><input placeholder="Search voucher number, employee, account head…" value={search} onChange={e=>setSearch(e.target.value)}/></div><div className="workflow-filters"><span className="count-label">{filtered.length} RECORDS</span><button className="secondary-button" onClick={load}><RefreshCw size={15}/> Refresh</button></div></div>
+  <div className="billing-created-date-filter">
+   <div><b>{approval?"Voucher submissions":"Generated vouchers"}</b><span>{allCreatedDates?"All creation dates":createdFrom===createdTo?`Created on ${dateLabel(createdFrom)}`:`Created ${dateLabel(createdFrom)} – ${dateLabel(createdTo)}`}</span></div>
+   <label>From date<input type="date" value={createdFrom} disabled={allCreatedDates} onChange={e=>{setCreatedFrom(e.target.value);setAllCreatedDates(false);}}/></label>
+   <label>To date<input type="date" value={createdTo} disabled={allCreatedDates} onChange={e=>{setCreatedTo(e.target.value);setAllCreatedDates(false);}}/></label>
+   <button className="secondary-button" onClick={()=>{setCreatedFrom(today());setCreatedTo(today());setAllCreatedDates(false);}}>Today</button>
+   <button className="secondary-button" onClick={()=>setAllCreatedDates(true)}>All dates</button>
+  </div>
   {error&&!modal&&<div className="error-message">{error}</div>}
   <div className="expense-summary">
    <div><span>{approval?"Pending vouchers":"Total vouchers"}</span><strong>{filtered.length}</strong></div>
