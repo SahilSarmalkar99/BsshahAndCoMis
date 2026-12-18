@@ -23,7 +23,7 @@ const DailyTimeSheetSchema = new Schema({
   extraWorkingHours: { type: Number, min: 0, default: 0 },
   approvedEarlyWorkHours: { type: Number, min: 0, default: 0 },
   approvedExtraHours: { type: Number, min: 0, default: 0 },
-  status: { type: String, enum: ["PENDING", "APPROVED", "REJECTED"], default: "PENDING", index: true },
+  status: { type: String, enum: ["PENDING", "APPROVED", "REJECTED"], default: "APPROVED", index: true },
   approvalRemarks: { type: String, trim: true, default: "" },
   reviewedBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
   reviewedAt: { type: Date, default: null },

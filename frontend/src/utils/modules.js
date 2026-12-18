@@ -21,9 +21,8 @@ export const TRANSACTION_MODULES = [
   { key: "assignment-approval", label: "Assignment Approval", group: "Assignments" },
   { key: "assignment-allotment", label: "Assignment Allotment", group: "Assignments" },
   { key: "customer-documents-inward", label: "Customer's Documents Inward", group: "Operations" },
-  { key: "general-work-allotment", label: "General (Non-Professional) Work Allotment", group: "Operations" },
   { key: "daily-time-sheet", label: "Daily Time Sheet", group: "Time & Attendance" },
-  { key: "daily-overtime-approval", label: "Daily Time Approval", group: "Time & Attendance" },
+  { key: "daily-overtime-approval", label: "Daily Overtime Approval", group: "Time & Attendance" },
   { key: "expense-voucher", label: "Expense Voucher", group: "Finance" },
   { key: "expense-voucher-approval", label: "Expense Voucher Approval", group: "Finance" },
   { key: "billing", label: "Billing", group: "Finance" },
@@ -66,6 +65,7 @@ export const ACTIONS = ["read", "create", "update", "delete"];
 export function can(user, moduleKey, action = "read") {
   if (!user) return false;
   if (user.role === "ADMIN") return true;
+  if (moduleKey === "daily-overtime-approval" && user.permissions?.some(p => p.module === "leave-approval" && p.actions?.includes(action))) return true;
   return Boolean(user.permissions?.find((p) => p.module === moduleKey)?.actions.includes(action));
 }
 

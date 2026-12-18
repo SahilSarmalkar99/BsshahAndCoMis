@@ -81,7 +81,9 @@ export default function WorkflowPage(){
   };
   loadProfile();
   if(isAdmin||isPartner){
-   api.get("/auth/users").then(({data})=>{if(active)setPartners((data.data||[]).filter(x=>x.role==="PARTNER"&&x.isActive!==false));}).catch(()=>{if(active)setPartners([]);});
+   api.get("/auth/assignment-responsibles").then(({data})=>{
+    if(active)setPartners((data.data||[]).filter(x=>Array.isArray(x.roles)&&x.roles.includes("PARTNER")));
+   }).catch(()=>{if(active)setPartners([]);});
   }
   return()=>{active=false;};
  },[user?.id,user?.role]);
@@ -217,7 +219,7 @@ export default function WorkflowPage(){
     {!filtered.length&&<tr><td colSpan="7" className="workflow-table-empty">No assignments awaiting review.</td></tr>}</tbody></PaginatedTable>
    </div>
   :allotment?<div className="workflow-data-table-wrap">
-    <PaginatedTable className="workflow-data-table assignment-allotment-table"><thead><tr><th>Assignment No.</th><th>Client</th><th>Activity / Sub-Activity</th><th>Date</th><th>Status</th><th>Assign Partner <em>*</em></th><th>Review Remarks</th><th>Actions</th></tr></thead>
+    <PaginatedTable className="workflow-data-table assignment-allotment-table"><thead><tr><th>Assignment No.</th><th>Client</th><th>Activity / Sub-Activity</th><th>Date</th><th>Status</th><th>Responsible / Assign Partner <em>*</em></th><th>Review Remarks</th><th>Actions</th></tr></thead>
     <tbody>{filtered.map(r=><tr key={r._id}><td><strong>{r.referenceNo||"—"}</strong></td><td><span className="workflow-client-cell"><BriefcaseBusiness size={17}/>{r.client?.name||"—"}</span></td><td>{r.assignmentType||r.title||"—"}<small>{r.subActivityId?.name||r.subAssignment||""}</small></td><td>{dateOnly(r.transactionDate||r.approvedAt)}</td><td><Status value="APPROVED"/></td><td><select className="workflow-inline-select" value={partnerSelections[r._id]||""} onChange={e=>setPartnerSelections(v=>({...v,[r._id]:e.target.value}))}><option value="">Select partner…</option>{partners.map(p=><option key={p._id||p.id} value={p._id||p.id}>{p.name}</option>)}</select></td><td><input className="workflow-inline-input" placeholder="Review remarks…" value={allotmentRemarks[r._id]||""} onChange={e=>setAllotmentRemarks(v=>({...v,[r._id]:e.target.value}))}/></td><td><button className="workflow-assign-button" disabled={assigning[r._id]} onClick={()=>allotAssignment(r._id)}>{assigning[r._id]?"Assigning…":"Assign"}</button></td></tr>)}
     {!filtered.length&&<tr><td colSpan="8" className="workflow-table-empty">No approved assignments are waiting for partner allotment.</td></tr>}</tbody></PaginatedTable>
    </div>

@@ -87,10 +87,14 @@ const TransactionRecordSchema = new Schema({
     accountHead: { type: Schema.Types.ObjectId, ref: "ExpenseAccountHead", required: true },
     amount: { type: Number, min: 0, required: true },
     customer: { type: Schema.Types.ObjectId, ref: "Client", default: null },
-    narration: { type: String, trim: true, default: "" }
+    narration: { type: String, trim: true, default: "" },
+    details: { type: String, trim: true, default: "" }
   }], default: [] },
-  paymentMode: { type: String, enum: ["CASH", "CHEQUE"], default: "CASH" },
+  paymentMode: { type: String, enum: ["CASH", "CHEQUE", "NET_BANKING", "NEFT"], default: "CASH" },
   chequeNo: { type: String, trim: true, default: "" },
+  bankName: { type: String, trim: true, default: "" },
+  transactionReference: { type: String, trim: true, default: "" },
+  paymentTransactionDate: { type: Date, default: null },
   totalAmount: { type: Number, min: 0, default: 0 },
   voucherApprovedBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
   voucherApprovedAt: { type: Date, default: null },
