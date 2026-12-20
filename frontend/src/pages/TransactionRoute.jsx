@@ -12,6 +12,7 @@ import ExcelToPdfPage from "./ExcelToPdfPage";
 const workflowKeys = new Set([
   "assignment-approval",
   "assignment-allotment",
+  "general-work-allotment",
   "daily-time-sheet",
   "daily-overtime-approval",
   "leave-application",

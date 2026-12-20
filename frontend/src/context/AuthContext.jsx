@@ -10,20 +10,48 @@ export function AuthProvider({ children }) {
   });
   const [loading, setLoading] = useState(Boolean(localStorage.getItem("mis_token")));
 
-  useEffect(() => {
+  // Always refresh the signed-in user's permissions from the server.
+  // This keeps the employee sidebar in sync when System Admin changes access
+  // while the employee still has the application open.
+  const refreshUser = async () => {
     const token = localStorage.getItem("mis_token");
-    if (!token) { setLoading(false); return; }
-    api.get("/auth/me")
-      .then(({ data }) => {
-        setUser(data.user);
-        localStorage.setItem("mis_user", JSON.stringify(data.user));
-      })
-      .catch(() => {
+    if (!token) {
+      setUser(null);
+      setLoading(false);
+      return null;
+    }
+
+    try {
+      const { data } = await api.get("/auth/me");
+      setUser(data.user);
+      localStorage.setItem("mis_user", JSON.stringify(data.user));
+      return data.user;
+    } catch (error) {
+      if (error.response?.status === 401) {
         localStorage.removeItem("mis_token");
         localStorage.removeItem("mis_user");
         setUser(null);
-      })
-      .finally(() => setLoading(false));
+      }
+      return null;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    refreshUser();
+
+    const handleWindowFocus = () => refreshUser();
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") refreshUser();
+    };
+
+    window.addEventListener("focus", handleWindowFocus);
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => {
+      window.removeEventListener("focus", handleWindowFocus);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
   }, []);
 
   const login = async (email, password) => {
@@ -40,7 +68,7 @@ export function AuthProvider({ children }) {
     setUser(null);
   };
 
-  const value = useMemo(() => ({ user, loading, login, logout, setUser }), [user, loading]);
+  const value = useMemo(() => ({ user, loading, login, logout, setUser, refreshUser }), [user, loading]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

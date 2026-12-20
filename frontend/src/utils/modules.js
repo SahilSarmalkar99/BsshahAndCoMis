@@ -20,6 +20,7 @@ export const TRANSACTION_MODULES = [
   { key: "assignment-registration", label: "Assignment Registration", group: "Assignments" },
   { key: "assignment-approval", label: "Assignment Approval", group: "Assignments" },
   { key: "assignment-allotment", label: "Assignment Allotment", group: "Assignments" },
+  { key: "general-work-allotment", label: "General Work Allotment", group: "Assignments" },
   { key: "customer-documents-inward", label: "Customer's Documents Inward", group: "Operations" },
   { key: "daily-time-sheet", label: "Daily Time Sheet", group: "Time & Attendance" },
   { key: "daily-overtime-approval", label: "Daily Overtime Approval", group: "Time & Attendance" },
