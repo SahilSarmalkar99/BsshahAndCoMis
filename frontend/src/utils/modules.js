@@ -79,6 +79,7 @@ export function visibleTransactions(user) {
   // Client PDF Pack is a billing workflow, not a general transaction module.
   if (can(user, "billing", "read")) { items.push({ key: "client-pdf-pack", label: "Client PDF Pack", group: "Finance" }); items.push({ key: "billing-pdf-generation", label: "Billing PDF Generation", group: "Finance" }); }
   if (can(user, "billing", "read") || can(user, "expense-voucher", "read")) items.push({ key: "excel-to-pdf", label: "Excel to PDF Converter", group: "Finance" });
+  if (can(user, "billing", "read") || can(user, "expense-voucher", "read")) items.push({ key: "word-to-pdf", label: "Word to PDF Converter", group: "Finance" });
 
   return items;
 }

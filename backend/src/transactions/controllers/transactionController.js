@@ -1,5 +1,6 @@
 const TransactionRecord = require("../models/TransactionRecord");
 const Employee = require("../../master/models/employeeSchema");
+const Client = require("../../master/models/clientSchema");
 const asyncHandler = require("../../utils/asyncHandler");
 const { TRANSACTION_MODULES } = require("../../config/masterPermissions");
 const Sequence = require("../models/Sequence");
@@ -179,8 +180,14 @@ exports.create = asyncHandler(async (req, res) => {
     payload.outOfPocketDetails = [...automaticDetails,...manualDetails];
     const outOfPocket = Number(payload.outOfPocketDetails.reduce((sum,line)=>sum+Number(line.amount||0),0).toFixed(2));
     payload.outOfPocketExpense = outOfPocket; payload.assignmentClosedByBilling = !payload.interimBill; payload.taxableAmount = Number((serviceAmount+outOfPocket).toFixed(2));
+    const clientRecord = payload.client ? await Client.findById(payload.client).populate("state", "name gstStateCode").lean() : null;
+    const placeOfSupply = String(payload.placeOfSupply || clientRecord?.state?.name || "").trim();
+    if (placeOfSupply) payload.placeOfSupply = placeOfSupply;
+    // B.S. Shah & Co. is registered in Maharashtra: determine GST treatment
+    // from the selected client's place of supply, not a manually chosen tax type.
+    const interState = Boolean(placeOfSupply) && placeOfSupply.toLowerCase() !== "maharashtra";
     const gst = Number(payload.gstRate||0); const tax = Number((payload.taxableAmount*gst/100).toFixed(2));
-    payload.taxBreakdown = req.body.taxType === "INTER_STATE"
+    payload.taxBreakdown = interState
       ? [{name:"IGST",rate:gst,amount:tax}]
       : [{name:"CGST",rate:Number((gst/2).toFixed(2)),amount:Number((tax/2).toFixed(2))},{name:"SGST",rate:Number((gst/2).toFixed(2)),amount:Number((tax/2).toFixed(2))}];
     payload.amount = serviceAmount; payload.totalAmount = serviceAmount;

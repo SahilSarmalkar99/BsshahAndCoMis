@@ -8,6 +8,7 @@ import BillingPage from "./BillingPage";
 import ClientPdfPackPage from "./ClientPdfPackPage";
 import BillingPdfGenerationPage from "./BillingPdfGenerationPage";
 import ExcelToPdfPage from "./ExcelToPdfPage";
+import WordToPdfPage from "./WordToPdfPage";
 
 const workflowKeys = new Set([
   "assignment-approval",
@@ -28,5 +29,6 @@ export default function TransactionRoute() {
   if (moduleKey === "client-pdf-pack") return <ClientPdfPackPage />;
   if (moduleKey === "billing-pdf-generation") return <BillingPdfGenerationPage />;
   if (moduleKey === "excel-to-pdf") return <ExcelToPdfPage />;
+  if (moduleKey === "word-to-pdf") return <WordToPdfPage />;
   return workflowKeys.has(moduleKey) ? <WorkflowPage /> : <TransactionsPage />;
 }

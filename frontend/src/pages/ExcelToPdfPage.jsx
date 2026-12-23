@@ -18,7 +18,7 @@ export default function ExcelToPdfPage(){
  const [workbook,setWorkbook]=useState(null),[fileName,setFileName]=useState(""),[activeSheet,setActiveSheet]=useState(0);
  const [orientation,setOrientation]=useState("AUTO"),[paper,setPaper]=useState("A4"),[fontSize,setFontSize]=useState(8),[margin,setMargin]=useState(28);
  const [repeatHeader,setRepeatHeader]=useState(true),[showGrid,setShowGrid]=useState(true),[fitWidth,setFitWidth]=useState(true);
- const [selectedColumns,setSelectedColumns]=useState({});
+ const [selectedColumns,setSelectedColumns]=useState({}),[selectedRows,setSelectedRows]=useState({});
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[success,setSuccess]=useState("");
 
  const sheets=useMemo(()=>workbook?.SheetNames.map(name=>{
@@ -31,6 +31,10 @@ export default function ExcelToPdfPage(){
  const current=sheets[activeSheet];
  const currentSelected=selectedColumns[current?.name]||current?.rows[0]?.map((_,i)=>i)||[];
  const previewRows=current?.rows.slice(0,12).map(row=>currentSelected.map(i=>row[i]))||[];
+ const currentHeaderIndex=current?.rows.findIndex(row=>{
+  const labels=row.map(v=>fmt(v).trim().toLowerCase());
+  return labels.some(v=>v==="date")&&labels.some(v=>v.includes("particular"))&&labels.some(v=>v==="time"||v.includes("time invested")||v.includes("hours"));
+ }) ?? 0;
  const setSheetColumns=(sheetName,next)=>setSelectedColumns(prev=>({...prev,[sheetName]:next}));
  const toggleColumn=(sheetName,index,checked)=>{
   const sheet=sheets.find(x=>x.name===sheetName);if(!sheet)return;
@@ -49,13 +53,15 @@ export default function ExcelToPdfPage(){
    const wb=XLSX.read(bytes,{type:"array",cellDates:true,raw:false});
    if(!wb.SheetNames.length)throw new Error("The workbook does not contain any worksheets.");
    setWorkbook(wb);setFileName(file.name);setActiveSheet(0);
-   const columnSelection={};
+   const columnSelection={},rowSelection={};
    wb.SheetNames.forEach(name=>{
-    const rows=XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,raw:false,defval:""});
-    const header=rows.find(row=>row.some(v=>String(v??"").trim()!==""))||[];
+    const rows=XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,raw:false,defval:""}).filter(row=>row.some(v=>String(v??"").trim()!==""));
+    const header=rows[0]||[];
     columnSelection[name]=header.map((_,i)=>i);
+    rowSelection[name]=rows.map(()=>true);
    });
    setSelectedColumns(columnSelection);
+   setSelectedRows(rowSelection);
   }catch(e){setWorkbook(null);setFileName("");setError(e.message||"Unable to read this workbook.");}
  };
  const generate=async()=>{
@@ -67,12 +73,169 @@ export default function ExcelToPdfPage(){
    const bold=await pdf.embedFont(StandardFonts.HelveticaBold);
    const pageMargin=Math.max(16,Math.min(56,Number(margin)||28));
    const baseFont=Math.max(6,Math.min(12,Number(fontSize)||8));
-   const sheetsToExport=sheets.map(sheet=>{
+   // Export only the worksheet currently selected in the worksheet tabs.
+   const active = sheets[activeSheet];
+   const sheetsToExport = active ? [active].map(sheet=>{
     const selected=selectedColumns[sheet.name]||sheet.rows[0]?.map((_,i)=>i)||[];
-    return {...sheet,selectedColumns:selected,rows:sheet.rows.map(row=>selected.map(i=>row[i]))};
-   }).filter(sheet=>sheet.rows.length&&sheet.selectedColumns.length);
+    const rowFlags=selectedRows[sheet.name]||sheet.rows.map(()=>true);
+    const detectedHeader=sheet.rows.findIndex(candidate=>{
+     const labels=candidate.map(v=>fmt(v).trim().toLowerCase());
+     return labels.some(v=>v==="date")&&labels.some(v=>v.includes("particular"))&&labels.some(v=>v==="time"||v.includes("time invested")||v.includes("hours"));
+    });
+    const fixedHeaderIndex=detectedHeader>=0?detectedHeader:0;
+    const retainedRows=sheet.rows.filter((row,index)=>rowFlags[index]!==false || index===fixedHeaderIndex);
+    return {...sheet,selectedColumns:selected,rows:retainedRows.map(row=>selected.map(i=>row[i]))};
+   }).filter(sheet=>sheet.rows.length&&sheet.selectedColumns.length) : [];
    if(!sheetsToExport.length)throw new Error("Select at least one worksheet column before converting.");
    for(const sheet of sheetsToExport){
+    // Reproduce the supplied client timesheet PDF layout: company heading,
+    // bold report title, Date / Particulars / Time invested table and total.
+    const norm = value => fmt(value).trim().toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+    const headerIndex = sheet.rows.findIndex(row => {
+     const labels=row.map(norm);
+     return labels.some(v=>v==="date") &&
+      labels.some(v=>v.includes("particular")) &&
+      labels.some(v=>v==="time" || v.includes("time invested") || v.includes("hours"));
+    });
+    if(headerIndex>=0){
+     const header=sheet.rows[headerIndex].map(norm);
+     const dateCol=header.findIndex(v=>v==="date");
+     const particularsCol=header.findIndex(v=>v.includes("particular"));
+     const timeCol=header.findIndex(v=>v==="time"||v.includes("time invested")||v.includes("hours"));
+     const meta=sheet.rows.slice(0,headerIndex).flat().map(v=>fmt(v).trim()).filter(Boolean)
+      // Exclude merger/status annotations from the generated timesheet heading.
+      .filter(v=>!(/\bnow\b/i.test(v) && /ask\s+investment\s+managers\s+limited/i.test(v)));
+     const company=meta[0]||"";
+     const reportTitle=meta.slice(1).join(" ").replace(/\s+/g," ").trim()||sheet.name;
+     const bodyRows=sheet.rows.slice(headerIndex+1).filter(row=>
+      fmt(row[dateCol]).trim()||
+      fmt(row[particularsCol]).trim()||
+      fmt(row[timeCol]).trim()
+     );
+     // Keep any existing Total Time row out of the body and render it once,
+     // after the final particulars row at the bottom of the table.
+     const isTotalRow=row=>row.some(cell=>/total\s*time\s*spent?/i.test(fmt(cell).trim()));
+     const existingTotalRow=bodyRows.find(isTotalRow);
+     // All worksheet content rows, including rows physically located after
+     // the source total row, are rendered first. The total is drawn once last.
+     const dataRows=bodyRows.filter(row=>{
+      if(isTotalRow(row)) return false;
+      const rowText=row.map(cell=>fmt(cell)).join(" ").replace(/\\s+/g," ").trim().toLowerCase();
+      // Exclude the specific trailing note that should not appear in the PDF.
+      return !rowText.includes("pursuance with staff regarding ay 2006-07 oge processing");
+     });
+     const pageW=595.28,pageH=841.89,left=15,right=15,tableW=pageW-left-right;
+     const widths=[64,tableW-64-70,70],fs=8.8,lineH=19;
+     let page=pdf.addPage([pageW,pageH]),y=pageH-34;
+     const wrap=(value,maxW,f=font,size=fs)=>{
+      const words=fmt(value).replace(/[\r\n\t]+/g," ").split(/\s+/).filter(Boolean);
+      const lines=[];let line="";
+      for(const word of words){
+       const next=line?`${line} ${word}`:word;
+       if(f.widthOfTextAtSize(next,size)<=maxW){line=next;continue;}
+       if(line)lines.push(line);
+       let part="";
+       for(const ch of word){
+        if(part&&f.widthOfTextAtSize(part+ch,size)>maxW){lines.push(part);part=ch;}else part+=ch;
+       }
+       line=part;
+      }
+      if(line)lines.push(line);
+      return lines.length?lines:[""];
+     };
+     const drawDocumentHeading=()=>{
+      if(company)page.drawText(company.toUpperCase(),{x:left,y,size:10.5,font:bold,color:rgb(.05,.05,.05),maxWidth:tableW});
+      y-=31;
+      page.drawText(reportTitle.toUpperCase(),{x:left,y,size:9.2,font:bold,color:rgb(.05,.05,.05),maxWidth:tableW});
+      y-=37;
+     };
+     const drawTableHeader=()=>{
+      const h=69;let x=left;
+      const labels=["Date","Particulars","Time invested\n(hh:mm)"];
+      labels.forEach((label,i)=>{
+       page.drawRectangle({x,y:y-h,width:widths[i],height:h,borderColor:rgb(.05,.05,.05),borderWidth:.75,color:rgb(1,1,1)});
+       const lines=label.split("\n");
+       const lineGap=14;
+       const totalH=lines.length*lineGap;
+       lines.forEach((line,j)=>{
+        const w=bold.widthOfTextAtSize(line,9);
+        page.drawText(line,{x:x+(widths[i]-w)/2,y:y-(h-totalH)/2-9-j*lineGap,size:9,font:bold,color:rgb(.05,.05,.05)});
+       });
+       x+=widths[i];
+      });
+      y-=h;
+     };
+     const drawPageHeading=()=>{
+      drawDocumentHeading();
+      drawTableHeader();
+     };
+     const newPage=()=>{
+      page=pdf.addPage([pageW,pageH]);y=pageH-34;drawPageHeading();
+     };
+     drawPageHeading();
+     const timeMinutes=value=>{
+      const text=fmt(value).trim();
+      const match=text.match(/^(\d{1,3}):(\d{2})(?::\d{2})?$/);
+      if(match)return Number(match[1])*60+Number(match[2]);
+      const number=Number(value);
+      return Number.isFinite(number)?Math.round(number*24*60):0;
+     };
+     let total=0;
+     dataRows.forEach(row=>{
+      const dateValue=row[dateCol];
+      const particulars=fmt(row[particularsCol]).trim();
+      const timeValue=row[timeCol];
+      total+=timeMinutes(timeValue);
+      const dateText=dateValue instanceof Date
+       ? dateValue.toLocaleDateString("en-GB",{day:"2-digit",month:"2-digit",year:"numeric"})
+       : fmt(dateValue).trim();
+      const timeText=fmt(timeValue).trim();
+      const dateLines=wrap(dateText,widths[0]-8,font,fs);
+      const detailLines=wrap(particulars,widths[1]-9,font,fs);
+      const timeLines=wrap(timeText,widths[2]-8,font,fs);
+      const rowH=Math.max(35,Math.max(dateLines.length,detailLines.length,timeLines.length)*lineH+12);
+      if(y-rowH<42)newPage();
+      let x=left;
+      const cols=[dateLines,detailLines,timeLines];
+      cols.forEach((lines,i)=>{
+       page.drawRectangle({x,y:y-rowH,width:widths[i],height:rowH,borderColor:rgb(.05,.05,.05),borderWidth:.7,color:rgb(1,1,1)});
+       const blockH=lines.length*lineH;
+       const top=y-(rowH-blockH)/2-12;
+       lines.forEach((line,j)=>{
+        const textWidth=font.widthOfTextAtSize(line,fs);
+        // Date and time values are left-aligned with a small cell inset.
+        const textX=x+4;
+        page.drawText(line,{x:textX,y:top-j*lineH,size:fs,font,color:rgb(.08,.08,.08)});
+       });
+       x+=widths[i];
+      });
+      // Reinforce the full row divider and all column dividers so every
+      // table cell is visibly separated in the generated PDF.
+      page.drawLine({start:{x:left,y},end:{x:left+tableW,y},color:rgb(.05,.05,.05),thickness:.7});
+      page.drawLine({start:{x:left,y:y-rowH},end:{x:left+tableW,y:y-rowH},color:rgb(.05,.05,.05),thickness:.7});
+      let vx=left;
+      page.drawLine({start:{x:vx,y},end:{x:vx,y:y-rowH},color:rgb(.05,.05,.05),thickness:.7});
+      widths.forEach(width=>{vx+=width;page.drawLine({start:{x:vx,y},end:{x:vx,y:y-rowH},color:rgb(.05,.05,.05),thickness:.7});});
+      y-=rowH;
+     });
+     const calculatedTotal=`${String(Math.floor(total/60)).padStart(2,"0")}:${String(total%60).padStart(2,"0")}`;
+     const suppliedTotal=existingTotalRow?fmt(existingTotalRow[timeCol]).trim():"";
+     const totalText=suppliedTotal||calculatedTotal;
+     const totalH=27;
+     if(y-totalH<42)newPage();
+     const totalCells=["","Total Time spent",totalText];
+     let x=left;
+     totalCells.forEach((value,i)=>{
+      page.drawRectangle({x,y:y-totalH,width:widths[i],height:totalH,borderColor:rgb(.05,.05,.05),borderWidth:.75,color:rgb(1,1,1)});
+      if(value){
+       const f=bold;
+       page.drawText(value,{x:x+4,y:y-18,size:fs,font:f,color:rgb(.05,.05,.05)});
+      }
+      x+=widths[i];
+     });
+     page.drawLine({start:{x:left,y:y-totalH},end:{x:left+tableW,y:y-totalH},color:rgb(.05,.05,.05),thickness:.8});
+     continue;
+    }
     const maxLen=sheet.rows.reduce((m,row)=>Math.max(m,row.length),1);
     const orient=orientation==="AUTO"?(maxLen>6?"landscape":"portrait"):orientation.toLowerCase();
     const [pw,ph]=paper==="A4"?A4[orient]:(orient==="landscape"?[792,612]:[612,792]);
@@ -151,13 +314,13 @@ export default function ExcelToPdfPage(){
    const url=URL.createObjectURL(blob);
    const a=document.createElement("a");a.href=url;a.download=`${safeName(fileName.replace(/\.[^.]+$/,""))}.pdf`;a.click();
    setTimeout(()=>URL.revokeObjectURL(url),1500);
-   setSuccess(`PDF generated successfully with ${sheetsToExport.length} worksheet(s).`);
+   setSuccess(`PDF generated successfully for worksheet: ${sheetsToExport[0]?.name || "selected tab"}.`);
   }catch(e){setError(e.message||"PDF generation failed. Try reducing font size or choosing Fit to page width.");}
   finally{setBusy(false);}
  };
 
  return <div className="page-enter excel-pdf-page">
-  <div className="page-heading"><div><div className="eyebrow dark"><span/> FINANCE / DOCUMENT TOOLS</div><h1>Excel to PDF Converter</h1><p>Convert Excel worksheets into clean, paginated PDFs with readable tables and consistent formatting.</p></div></div>
+  <div className="page-heading"><div><div className="eyebrow dark"><span/> FINANCE / DOCUMENT TOOLS</div><h1>Excel to PDF Converter</h1><p>Convert the selected worksheet into a clean, paginated PDF while preserving its table columns and layout.</p></div></div>
   <section className="excel-pdf-upload">
    {!workbook?<button className="excel-pdf-dropzone" type="button" onClick={()=>inputRef.current?.click()} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();loadFile(e.dataTransfer.files?.[0]);}}>
     <span className="excel-pdf-upload-icon"><FileSpreadsheet size={28}/></span><strong>Upload your Excel workbook</strong><span>Drag and drop the file here, or browse from your device.</span><small>Supports .xlsx, .xls, .xlsm and .ods</small><span className="primary-button"><Upload size={16}/> Choose Excel file</span>
@@ -168,17 +331,17 @@ export default function ExcelToPdfPage(){
   {success&&<div className="excel-pdf-success"><CheckCircle2 size={16}/>{success}</div>}
   {workbook&&<>
    <section className="excel-pdf-field-selection">
-    <div className="excel-pdf-section-title"><div><CheckCircle2 size={17}/><strong>Choose fields for PDF</strong></div><span>Choose the columns to include for each worksheet</span></div>
+    <div className="excel-pdf-section-title"><div><CheckCircle2 size={17}/><strong>Choose fields for the selected tab</strong></div><span>Choose the columns to include from the active worksheet</span></div>
     <div className="excel-pdf-sheet-tabs">{sheets.map((sheet,i)=><button key={sheet.name} className={i===activeSheet?"active":""} onClick={()=>setActiveSheet(i)}>{sheet.name}<small>{(selectedColumns[sheet.name]||[]).length}/{sheet.rows[0]?.length||0} fields</small></button>)}</div>
     {current&&<div className="excel-pdf-field-tools">
       <div><b>{current.name}</b><span>{currentSelected.length} of {current.rows[0]?.length||0} columns selected</span></div>
       <button type="button" className="secondary-button" onClick={()=>setSheetColumns(current.name,current.rows[0]?.map((_,i)=>i)||[])}>Select all</button>
       <button type="button" className="secondary-button" onClick={()=>setSheetColumns(current.name,[])}>Clear all</button>
     </div>}
-    {current&&<div className="excel-pdf-field-grid">{(current.rows[0]||[]).map((heading,i)=><label key={`${current.name}-${i}`}><input type="checkbox" checked={currentSelected.includes(i)} onChange={e=>toggleColumn(current.name,i,e.target.checked)}/><span><b>{fmt(heading)||`Column ${i+1}`}</b><small>Column {XLSX.utils.encode_col(i)}</small></span></label>)}</div>}
+    {current&&<div className="excel-pdf-field-grid">{(current.rows.find(row=>row.some(v=>fmt(v).trim().replace(/\s+/g,"").toUpperCase()==="SR.NO."))||current.rows[0]||[]).map((heading,i)=><label key={`${current.name}-${i}`}><input type="checkbox" checked={currentSelected.includes(i)} onChange={e=>toggleColumn(current.name,i,e.target.checked)}/><span><b>{fmt(heading)||`Column ${i+1}`}</b><small>Column {XLSX.utils.encode_col(i)}</small></span></label>)}</div>}
    </section>
    <section className="excel-pdf-settings">
-    <div className="excel-pdf-section-title"><div><Settings2 size={17}/><strong>PDF layout settings</strong></div><span>Applied to all worksheets</span></div>
+    <div className="excel-pdf-section-title"><div><Settings2 size={17}/><strong>PDF layout settings</strong></div><span>Applied to the selected worksheet</span></div>
     <div className="excel-pdf-setting-grid">
      <label>Page size<select value={paper} onChange={e=>setPaper(e.target.value)}><option value="A4">A4</option><option value="LETTER">Letter</option></select></label>
      <label>Orientation<select value={orientation} onChange={e=>setOrientation(e.target.value)}><option value="AUTO">Auto detect</option><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>
@@ -192,12 +355,19 @@ export default function ExcelToPdfPage(){
     </div>
    </section>
    <section className="excel-pdf-preview">
-    <div className="excel-pdf-section-title"><div><Eye size={17}/><strong>Worksheet preview</strong></div><span>Showing first 12 rows</span></div>
+    <div className="excel-pdf-section-title"><div><Eye size={17}/><strong>Worksheet preview</strong></div><span>Uncheck rows to exclude them; the table header is always retained</span></div>
     <div className="excel-pdf-sheet-tabs">{sheets.map((s,i)=><button key={s.name} className={i===activeSheet?"active":""} onClick={()=>setActiveSheet(i)}>{s.name}<small>{s.rows.length} rows</small></button>)}</div>
-    <div className="excel-pdf-table-wrap"><table><tbody>{previewRows.map((row,r)=><tr key={r} className={r===0&&repeatHeader?"header-row":""}>{Array.from({length:current?.cols||1},(_,c)=><td key={c}>{fmt(row[c])||" "}</td>)}</tr>)}</tbody></table></div>
+    <div className="excel-pdf-table-wrap"><table><tbody>{previewRows.map((row,r)=>{
+     const isHeaderRow=r===currentHeaderIndex || (currentHeaderIndex===-1&&r===0);
+     const flags=selectedRows[current?.name]||current?.rows.map(()=>true);
+     return <tr key={r} className={isHeaderRow?"header-row":""}>
+      <td className="excel-pdf-row-toggle"><input type="checkbox" aria-label={`Include row ${r+1}`} checked={isHeaderRow||flags[r]!==false} disabled={isHeaderRow} onChange={e=>setSelectedRows(prev=>({...prev,[current.name]:(prev[current.name]||current.rows.map(()=>true)).map((value,index)=>index===r?e.target.checked:value)}))}/></td>
+      {Array.from({length:currentSelected.length},(_,c)=><td key={c}>{fmt(row[c])||" "}</td>)}
+     </tr>;
+    })}</tbody></table></div>
     {current?.rows.length>12&&<p className="excel-pdf-preview-note">+ {current.rows.length-12} more rows will be included in the PDF.</p>}
    </section>
-   <div className="excel-pdf-actions"><span><FileText size={16}/> {sheets.length} worksheet(s) will be exported in one PDF.</span><button className="primary-button" disabled={busy} onClick={generate}>{busy?<span className="loading-spinner"/>:<Download size={16}/>} {busy?"Generating PDF…":"Convert & Download PDF"}</button></div>
+   <div className="excel-pdf-actions"><span><FileText size={16}/> Only “{current?.name}” will be exported.</span><button className="primary-button" disabled={busy} onClick={generate}>{busy?<span className="loading-spinner"/>:<Download size={16}/>} {busy?"Generating PDF…":"Convert & Download PDF"}</button></div>
   </>}
  </div>;
 }

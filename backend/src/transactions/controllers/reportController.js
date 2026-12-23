@@ -468,10 +468,9 @@ function makeReportWorkbook(reportKey, report, query={}) {
     if(v instanceof Date) cell.z="dd mmmm yyyy";
     ws[address]=cell;
   };
-  const lastCol = reportKey==="expense-register"?11:
-    reportKey==="expense-summary-report"?5:
-    reportKey==="sales-register-clientwise"?18:
-    reportKey==="sales-register-subassignmentwise"?14:9;
+  // Derive the exported range from the actual report schema so every report
+  // column (including audit/cancellation fields) is retained in the workbook.
+  const lastCol = Math.max(0, (report.columns || []).length - 1);
   addCell(0,0,REPORT_COMPANY,{font:{bold:true,sz:14},alignment:{horizontal:"left",vertical:"center"}});
   addCell(1,0,title,{font:{bold:true,sz:12},alignment:{horizontal:"left",vertical:"center"}});
   merges.push({s:{r:0,c:0},e:{r:0,c:lastCol}},{s:{r:1,c:0},e:{r:1,c:lastCol}});
