@@ -3,6 +3,7 @@ import { PDFDocument } from "pdf-lib";
 import { FilePlus2, FileText, ArrowDown, ArrowUp, Trash2, Download, Combine, AlertCircle, CheckCircle2 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { can } from "../utils/modules";
+import { saveMergedBillingPdf } from "../utils/billingPdfStore";
 
 const TYPES = ["Invoice", "Annexure", "Explanation", "Supporting Document", "Other"];
 const makeId = () => `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -55,13 +56,19 @@ export default function ClientPdfPackPage() {
       }
       const merged = await output.save();
       const blob = new Blob([merged], { type: "application/pdf" });
+      const mergedName = `Client_Document_Pack_${new Date().toISOString().slice(0,10)}.pdf`;
+      await saveMergedBillingPdf({
+        name: mergedName,
+        blob,
+        documentCount: items.length
+      });
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `Client_Document_Pack_${new Date().toISOString().slice(0,10)}.pdf`;
+      link.download = mergedName;
       document.body.appendChild(link); link.click(); link.remove();
       URL.revokeObjectURL(url);
-      setSuccess(`Successfully merged ${items.length} PDFs in the order shown and downloaded the client document pack.`);
+      setSuccess(`Successfully merged ${items.length} PDFs. The pack was downloaded and saved in Billing PDF Generation for combined download.`);
     } catch (err) {
       setError(err?.message?.toLowerCase().includes("encrypted")
         ? "One of the PDFs is password-protected. Remove its password protection and try again."

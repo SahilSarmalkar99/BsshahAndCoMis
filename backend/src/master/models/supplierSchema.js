@@ -6,7 +6,7 @@ const SupplierSchema = new Schema({
   name: { type: String, required: true, trim: true, index: true },
   supplierCode: { type: String, trim: true, uppercase: true, unique: true, sparse: true },
   partyType: { type: String, enum: ["SUPPLIER", "PETTY_CASH", "THIRD_PARTY", "OTHER"], default: "SUPPLIER" },
-  gstNo: { type: String, trim: true, uppercase: true, default: "", index: true },
+  gstNo: { type: String, trim: true, uppercase: true, default: "", maxlength: 15, index: true },
   contactNo: { type: String, trim: true, default: "" },
   email: { type: String, trim: true, lowercase: true, default: "" },
   address: { type: String, trim: true, default: "" },
