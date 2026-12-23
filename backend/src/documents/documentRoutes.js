@@ -13,36 +13,24 @@ const { authenticate } = require("../middleware/auth");
 const router = express.Router();
 const run = promisify(execFile);
 
-// --------------------------------------------------
-// Multer Configuration
-// --------------------------------------------------
-
 const upload = multer({
   storage: multer.memoryStorage(),
-
   limits: {
     fileSize: 25 * 1024 * 1024,
     files: 1
   },
-
   fileFilter: (req, file, cb) => {
     const ext = path.extname(file.originalname || "").toLowerCase();
 
     if (![".doc", ".docx"].includes(ext)) {
       return cb(
-        new Error(
-          "Only Microsoft Word .doc and .docx files are supported."
-        )
+        new Error("Only Microsoft Word .doc and .docx files are supported.")
       );
     }
 
     cb(null, true);
   }
 });
-
-// --------------------------------------------------
-// Word to PDF Conversion
-// --------------------------------------------------
 
 router.post(
   "/word-to-pdf",
@@ -52,7 +40,6 @@ router.post(
     let workDir;
 
     try {
-      // Validate uploaded file
       if (!req.file) {
         return res.status(400).json({
           success: false,
@@ -60,21 +47,17 @@ router.post(
         });
       }
 
-      // Sanitize original filename
-      const originalName = path
-        .basename(
+      const originalName =
+        path.basename(
           req.file.originalname,
           path.extname(req.file.originalname)
         )
-        .replace(/[\\/:*?"<>|]+/g, "-")
-        .trim()
-        .slice(0, 100) || "document";
+          .replace(/[\\/:*?"<>|]+/g, "-")
+          .trim()
+          .slice(0, 100) || "document";
 
-      const ext = path
-        .extname(req.file.originalname)
-        .toLowerCase();
+      const ext = path.extname(req.file.originalname).toLowerCase();
 
-      // Create temporary working directory
       workDir = await fs.mkdtemp(
         path.join(os.tmpdir(), "mis-word-pdf-")
       );
@@ -84,46 +67,50 @@ router.post(
         `${originalName}${ext}`
       );
 
-      // Save uploaded Word document
       await fs.writeFile(inputPath, req.file.buffer);
 
-      // LibreOffice executable
       const binary =
         process.env.LIBREOFFICE_PATH || "/usr/bin/soffice";
 
-      // Create isolated LibreOffice profile and home directory
       const profileDir = path.join(workDir, "lo-profile");
       const homeDir = path.join(workDir, "home");
+      const outputDir = path.join(workDir, "output");
 
       await fs.mkdir(profileDir, { recursive: true });
       await fs.mkdir(homeDir, { recursive: true });
+      await fs.mkdir(outputDir, { recursive: true });
 
-      const profileUrl = pathToFileURL(profileDir).href;
+      console.log("========== WORD TO PDF ==========");
+      console.log("Input:", inputPath);
+      console.log("LibreOffice:", binary);
+      console.log("Output directory:", outputDir);
 
-      console.log("Starting Word to PDF conversion...");
-      console.log("Input file:", inputPath);
-      console.log("LibreOffice executable:", binary);
+      // Verify the uploaded file exists and is not empty.
+      const inputStats = await fs.stat(inputPath);
 
-      // Run LibreOffice
+      if (!inputStats.isFile() || inputStats.size === 0) {
+        throw new Error("Uploaded Word document is empty or invalid.");
+      }
+
+      // Convert document using LibreOffice.
       try {
-        const { stdout, stderr } = await run(
+        const result = await run(
           binary,
           [
             "--headless",
             "--nologo",
             "--nodefault",
             "--nofirststartwizard",
-            `-env:UserInstallation=${profileUrl}`,
+            `-env:UserInstallation=${pathToFileURL(profileDir).href}`,
             "--convert-to",
             "pdf:writer_pdf_Export",
             "--outdir",
-            workDir,
+            outputDir,
             inputPath
           ],
           {
             timeout: 120000,
             maxBuffer: 4 * 1024 * 1024,
-
             env: {
               ...process.env,
               HOME: homeDir,
@@ -133,99 +120,95 @@ router.post(
           }
         );
 
-        console.log("LibreOffice stdout:", stdout);
+        console.log("LibreOffice stdout:", result.stdout);
+        console.log("LibreOffice stderr:", result.stderr);
 
-        if (stderr) {
-          console.warn("LibreOffice stderr:", stderr);
-        }
       } catch (error) {
-        console.error("LibreOffice conversion failed:", {
+        console.error("LibreOffice execution error:", {
           message: error.message,
           code: error.code,
           stdout: error.stdout,
-          stderr: error.stderr
+          stderr: error.stderr,
+          signal: error.signal
         });
 
         if (error.code === "ENOENT") {
           return res.status(503).json({
             success: false,
-            message:
-              "LibreOffice is not installed or its executable path is incorrect. Please check the server configuration."
+            message: "LibreOffice executable was not found on the server."
           });
         }
 
         return res.status(422).json({
           success: false,
-          message:
-            "LibreOffice could not convert this Word document. Please try another valid .doc or .docx file."
+          message: "LibreOffice failed to convert the Word document.",
+          error: error.stderr || error.message
         });
       }
 
-      // Locate generated PDF
-      const outputPath = path.join(
-        workDir,
-        `${originalName}.pdf`
+      // Find the generated PDF instead of assuming its name.
+      const generatedFiles = await fs.readdir(outputDir);
+
+      console.log("Files generated by LibreOffice:", generatedFiles);
+
+      const pdfFiles = generatedFiles.filter(
+        (file) => path.extname(file).toLowerCase() === ".pdf"
       );
 
-      let pdf;
-
-      try {
-        pdf = await fs.readFile(outputPath);
-      } catch (error) {
-        console.error("Generated PDF not found:", error);
+      if (pdfFiles.length === 0) {
+        console.error("No PDF was generated.");
+        console.error("Output directory contents:", generatedFiles);
 
         return res.status(422).json({
           success: false,
           message:
-            "PDF generation failed. The conversion engine did not produce an output file."
+            "LibreOffice did not generate a PDF. Check the Render logs for its conversion output."
         });
       }
 
-      // Validate generated PDF
-      if (!pdf || pdf.length === 0) {
+      const outputPath = path.join(outputDir, pdfFiles[0]);
+
+      const pdf = await fs.readFile(outputPath);
+
+      if (!pdf.length) {
         return res.status(422).json({
           success: false,
-          message: "The generated PDF file is empty."
+          message: "The generated PDF is empty."
         });
       }
 
-      // Send PDF to frontend
-      res.setHeader("Content-Type", "application/pdf");
+      console.log("PDF generated successfully:", pdfFiles[0]);
+      console.log("PDF size:", pdf.length);
 
+      const downloadName = `${originalName}.pdf`;
+
+      res.setHeader("Content-Type", "application/pdf");
       res.setHeader(
         "Content-Disposition",
-        `attachment; filename="${originalName}.pdf"`
+        `attachment; filename="${downloadName}"`
       );
-
       res.setHeader("Content-Length", pdf.length);
-
-      console.log("Word to PDF conversion successful.");
 
       return res.send(pdf);
 
     } catch (error) {
-      console.error("Word to PDF route error:", error);
-
+      console.error("Word-to-PDF route error:", error);
       return next(error);
 
     } finally {
-      // Remove temporary files
       if (workDir) {
         await fs.rm(workDir, {
           recursive: true,
           force: true
         }).catch((error) => {
-          console.error("Temporary directory cleanup failed:", error);
+          console.error("Cleanup error:", error);
         });
       }
     }
   }
 );
 
-// --------------------------------------------------
-// Upload and Validation Error Handling
-// --------------------------------------------------
-
+// Upload error handling
 router.use((error, req, res, next) => {
   if (error instanceof multer.MulterError) {
     return res.status(
@@ -239,9 +222,7 @@ router.use((error, req, res, next) => {
     });
   }
 
-  if (
-    error.message?.includes("Only Microsoft Word")
-  ) {
+  if (error.message?.includes("Only Microsoft Word")) {
     return res.status(415).json({
       success: false,
       message: error.message
