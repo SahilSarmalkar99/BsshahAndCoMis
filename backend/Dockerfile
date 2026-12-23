@@ -1,4 +1,4 @@
-```dockerfile
+
 FROM node:20-bookworm-slim
 
 # Install LibreOffice Writer and fonts for Word-to-PDF conversion
@@ -28,4 +28,3 @@ ENV LIBREOFFICE_PATH=/usr/bin/soffice
 EXPOSE 5000
 
 CMD ["node", "src/server.js"]
-```
