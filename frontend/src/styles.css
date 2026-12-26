@@ -4510,3 +4510,15 @@ input[type="date"]:focus,input[type="datetime-local"]:focus,input[type="month"]:
 @media(max-width:760px){.permission-module-expanded{grid-template-columns:1fr;gap:9px}.permission-module-expanded .permission-actions{justify-content:flex-start;gap:14px;flex-wrap:wrap}}
 
 .mis-search-count{padding:7px 10px 2px;color:#8a92a0;font-size:11px;text-align:right}
+
+/* Minimal shared loader; Wi-Fi animation is scoped to Automation workflow content only. */
+.loading-spinner{display:inline-block;flex:none;border:2px solid #e5e7eb;border-top-color:var(--primary-color,#FC6F20);border-radius:50%;animation:mis-spin .7s linear infinite}
+.loading-spinner-sm{width:13px;height:13px}.loading-spinner-md{width:17px;height:17px}.loading-spinner-lg{width:22px;height:22px}.loading-spinner-xl{width:28px;height:28px}
+@keyframes mis-spin{to{transform:rotate(360deg)}}
+.automation-wifi-loader{width:58px;height:46px;overflow:visible;color:var(--primary-color,#FC6F20);flex:none}
+.automation-wifi-arc{fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round;opacity:.12;animation:automation-wifi-wave 1.15s ease-in-out infinite}
+.automation-wifi-arc.arc-one{animation-delay:0s}.automation-wifi-arc.arc-two{animation-delay:.18s}.automation-wifi-arc.arc-three{animation-delay:.36s}
+.automation-wifi-dot{fill:currentColor;animation:automation-wifi-dot 1.15s ease-in-out infinite}
+@keyframes automation-wifi-wave{0%,12%{opacity:.12;transform:scale(.94)}42%,68%{opacity:1;transform:scale(1)}100%{opacity:.12;transform:scale(.96)}}
+@keyframes automation-wifi-dot{0%,100%{opacity:.45}45%,70%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.loading-spinner,.automation-wifi-arc,.automation-wifi-dot{animation:none}.automation-wifi-arc{opacity:1}}
