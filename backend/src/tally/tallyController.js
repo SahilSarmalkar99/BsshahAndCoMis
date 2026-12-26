@@ -1,6 +1,14 @@
 const crypto = require('crypto');
 const TallySyncRun = require('./models/TallySyncRun');
 const TallyApproval = require('./models/TallyApproval');
+const TallyLedgerMapping = require('./models/TallyLedgerMapping');
+const TallySettings = require('./models/TallySettings');
+const User = require('../models/User');
+const Client = require('../master/models/clientSchema');
+const SubActivity = require('../master/models/subActivitySchema');
+const ChargeType = require('../master/models/chargeTypeSchema');
+const ExpenseAccountHead = require('../master/models/expenseAccountHeadSchema');
+const { fetchCatalog } = require('./tallyService');
 
 const ALLOWED_REPORTS = new Set(['company-list','ledger-list','day-book','balance-sheet','profit-loss','cash-flow','debtors-outstanding','creditors-outstanding']);
 const MAX_PAYLOAD_BYTES = 2 * 1024 * 1024;
@@ -12,6 +20,87 @@ function agentAuth(req, res, next) {
     return res.status(401).json({ success: false, message: 'Invalid integration agent credentials' });
   }
   next();
+}
+
+
+async function catalog(req, res) {
+  const type = String(req.query.type || "");
+  const company = typeof req.query.company === "string" ? req.query.company.trim().slice(0, 160) : "";
+  try {
+    const result = await fetchCatalog(type, company);
+    res.set("Cache-Control", "no-store");
+    res.json({ success: true, type, items: result.items });
+  } catch (error) {
+    res.status(502).json({ success: false, message: error.message || "Could not read the TallyPrime catalog." });
+  }
+}
+
+const MAPPING_MODULES = ['customer-ledger','activity-ledger','charge-ledger','expense-ledger'];
+function requireMappingPermission(req, res, moduleKey, action = 'read') {
+  if (req.user?.role === 'ADMIN') return true;
+  const permission = req.user?.permissions?.find(item => item.module === moduleKey);
+  if (permission?.actions?.includes(action)) return true;
+  res.status(403).json({ success:false, message:`Your System Admin has not granted ${action} access to ${moduleKey}.` });
+  return false;
+}
+async function getContext(req, res) {
+  const settings = await TallySettings.findOne({ key:'default' }).select('companyName tallyUrl financialYear state').lean();
+  res.set('Cache-Control', 'no-store');
+  res.json({ success:true, item: settings || { companyName:'', financialYear:'', state:'' } });
+}
+async function listMisCatalog(req, res) {
+  const moduleKey = String(req.query.moduleKey || '');
+  const config = {
+    'customer-ledger': { Model: Client, label: 'Client' },
+    'activity-ledger': { Model: SubActivity, label: 'Sub-Activity' },
+    'charge-ledger': { Model: ChargeType, label: 'Charge Type' },
+    'expense-ledger': { Model: ExpenseAccountHead, label: 'Expense Account Head' }
+  }[moduleKey];
+  if (!config) return res.status(400).json({ success:false, message:'Invalid Tally mapping module.' });
+  if (!requireMappingPermission(req,res,moduleKey,'read')) return;
+  const items = await config.Model.find({ status:'ACTIVE' }).select('_id name code').sort({ name:1 }).limit(1000).lean();
+  res.set('Cache-Control', 'no-store');
+  res.json({ success:true, moduleKey, items: items.map(item => ({ id:String(item._id), name:item.name, code:item.code || '' })) });
+}
+async function getSettings(req, res) {
+  const item = await TallySettings.findOne({ key:'default' }).lean();
+  res.json({ success:true, item: item || { companyName:'', tallyUrl:'', financialYear:'', gstin:'', state:'' } });
+}
+async function saveSettings(req, res) {
+  const body = req.body || {};
+  const companyName = String(body.companyName || '').trim();
+  if (!companyName || companyName.length > 160) return res.status(400).json({ success:false, message:'Select a valid TallyPrime company first.' });
+  const tallyUrl = String(body.tallyUrl || '').trim();
+  if (tallyUrl) { try { const parsed = new URL(tallyUrl); if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error(); } catch { return res.status(400).json({ success:false, message:'Enter a valid TallyPrime HTTP URL, e.g. http://127.0.0.1:9000.' }); } }
+  const gstin = String(body.gstin || '').trim().toUpperCase();
+  if (gstin && !/^[0-9A-Z]{15}$/.test(gstin)) return res.status(400).json({ success:false, message:'GSTIN must contain exactly 15 letters/numbers.' });
+  const item = await TallySettings.findOneAndUpdate({ key:'default' }, { $set:{ companyName, tallyUrl, financialYear:String(body.financialYear || '').trim().slice(0,20), gstin, state:String(body.state || '').trim().slice(0,80), updatedBy:req.user._id } }, { upsert:true, new:true, runValidators:true });
+  res.json({ success:true, item, message:'Shared Tally settings saved.' });
+}
+async function listMappings(req, res) {
+  const moduleKey = String(req.query.moduleKey || '');
+  if (!MAPPING_MODULES.includes(moduleKey)) return res.status(400).json({ success:false, message:'Invalid mapping section.' });
+  if (!requireMappingPermission(req,res,moduleKey,'read')) return;
+  const settings = await TallySettings.findOne({key:'default'}).lean();
+  const items = await TallyLedgerMapping.find({ companyName:settings?.companyName || '', moduleKey }).sort({misName:1}).lean();
+  res.json({success:true,items});
+}
+async function saveMapping(req,res) {
+  const { moduleKey, misRecordId, misName, tallyLedgerName } = req.body || {};
+  if (!MAPPING_MODULES.includes(moduleKey)) return res.status(400).json({success:false,message:'Invalid mapping section.'});
+  if (req.user?.role !== 'ADMIN') { const granted = req.user?.permissions?.find(item => item.module === moduleKey)?.actions || []; if (!granted.includes('create') && !granted.includes('update')) return res.status(403).json({success:false,message:`Your System Admin has not granted add or update access to ${moduleKey}.`}); }
+  if (!/^[a-f\d]{24}$/i.test(String(misRecordId || '')) || !String(misName || '').trim() || !String(tallyLedgerName || '').trim()) return res.status(400).json({success:false,message:'Select an MIS master and a Tally ledger.'});
+  const settings = await TallySettings.findOne({key:'default'}).lean();
+  if (!settings?.companyName) return res.status(409).json({success:false,message:'System Admin must save the Tally company in Tally Setting first.'});
+  const item = await TallyLedgerMapping.findOneAndUpdate({companyName:settings.companyName,moduleKey,misRecordId},{$set:{misName:String(misName).trim(),tallyLedgerName:String(tallyLedgerName).trim(),updatedBy:req.user._id},$setOnInsert:{createdBy:req.user._id}},{upsert:true,new:true,runValidators:true});
+  res.json({success:true,item,message:'Mapping saved.'});
+}
+async function deleteMapping(req,res) {
+  const item = await TallyLedgerMapping.findById(req.params.id);
+  if (!item) return res.status(404).json({success:false,message:'Mapping not found.'});
+  if (!requireMappingPermission(req,res,item.moduleKey,'delete')) return;
+  await item.deleteOne();
+  res.json({success:true,message:'Mapping deleted.'});
 }
 
 async function status(req, res) {
@@ -73,4 +162,5 @@ async function getRunPayload(req, res) {
   res.json({ success: true, item });
 }
 
-module.exports = { agentAuth, status, listRuns, listApprovals, reviewApproval, ingest, getRunPayload };
+
+module.exports = { agentAuth, catalog, getContext, listMisCatalog, getSettings, saveSettings, listMappings, saveMapping, deleteMapping, status, listRuns, listApprovals, reviewApproval, ingest, getRunPayload };

@@ -16,6 +16,7 @@ export default function Employees() {
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [expandedGroups, setExpandedGroups] = useState({ "Tally Interface": true });
 
   const load = async () => {
     setLoading(true);
@@ -35,15 +36,21 @@ export default function Employees() {
   }, [modal]);
 
   const filtered = useMemo(() => users.filter((u) => `${u.name} ${u.email}`.toLowerCase().includes(query.toLowerCase())), [users, query]);
-  const selected = (module) => Boolean(form.permissions.find((p) => p.module === module)?.actions.includes("read"));
-
-  const toggle = (module, checked) => {
+  const actionsFor = (module) => form.permissions.find((p) => p.module === module)?.actions || [];
+  const toggleAction = (module, action, checked) => {
     setForm((current) => {
       const map = new Map(current.permissions.map((p) => [p.module, [...p.actions]]));
-      const actions = map.get(module) || [];
-      // Navigation visibility is controlled by Read. Preserve any existing CRUD grants.
-      const next = checked ? [...new Set([...actions, "read"])] : actions.filter((a) => a !== "read");
-      if (next.length) map.set(module, next); else map.delete(module);
+      const actions = new Set(map.get(module) || []);
+      if (checked) {
+        actions.add(action);
+        // Any operation requires navigation/read access.
+        if (action !== "read") actions.add("read");
+      } else {
+        actions.delete(action);
+        // Hiding a section removes all its operational permissions.
+        if (action === "read") ["create", "update", "delete"].forEach((item) => actions.delete(item));
+      }
+      if (actions.size) map.set(module, [...actions]); else map.delete(module);
       return { ...current, permissions: [...map.entries()].map(([key, values]) => ({ module: key, actions: values })) };
     });
   };
@@ -77,7 +84,7 @@ export default function Employees() {
       <div><div className="eyebrow dark"><span/> ADMINISTRATION</div><h1>Employee access</h1><p>Create employee accounts and assign section-wise permissions.</p></div>
       <button className="primary-button" onClick={openCreate}><Plus size={17}/> Add employee</button>
     </div>
-    <div className="permission-explainer"><div className="banner-icon"><KeyRound size={20}/></div><div><strong>Access is controlled by navigation section</strong><p>Select only the main navigation sections and their sub-sections that should appear for this employee. Existing Create, Update and Delete grants are preserved when visibility is changed.</p></div></div>
+    <div className="permission-explainer"><div className="banner-icon"><KeyRound size={20}/></div><div><strong>Access is controlled by navigation section</strong><p>Expand each main section to manage its sub-sections. Grant View, Add, Update and Delete independently; operational permissions automatically include View.</p></div></div>
     <div className="table-toolbar"><div className="search-box"><Search size={17}/><input placeholder="Search employees…" value={query} onChange={(e)=>setQuery(e.target.value)}/></div><span className="count-label">{filtered.length} EMPLOYEES</span></div>
     {error && !modal && <div className="error-message">{error}</div>}
     <div className="data-table-wrap"><table className="data-table">
@@ -97,23 +104,28 @@ export default function Employees() {
 
     {modal && createPortal(<div className="modal-backdrop permission-backdrop" onMouseDown={(e)=>{if(e.target===e.currentTarget)setModal(false);}}>
       <div className="permission-modal">
-        <div className="modal-header"><div><div className="form-kicker">{editing ? "EMPLOYEE SETTINGS" : "NEW ACCOUNT"}</div><h2>{editing ? "Manage employee access" : "Create employee"}</h2><p>Choose which navigation sections and sub-sections this employee can see.</p></div><button className="icon-button" onClick={()=>setModal(false)}><X size={19}/></button></div>
+        <div className="modal-header"><div><div className="form-kicker">{editing ? "EMPLOYEE SETTINGS" : "NEW ACCOUNT"}</div><h2>{editing ? "Manage employee access" : "Create employee"}</h2><p>Expand a main section to configure View, Add, Update and Delete permissions for each sub-section.</p></div><button className="icon-button" onClick={()=>setModal(false)}><X size={19}/></button></div>
         <form onSubmit={save}>
           <div className="form-grid">
             <div className="form-field"><label>Full name</label><input value={form.name} onChange={(e)=>setForm({...form,name:e.target.value})} required placeholder="Employee name"/></div>
             <div className="form-field"><label>Email address</label><input type="email" value={form.email} onChange={(e)=>setForm({...form,email:e.target.value})} required placeholder="employee@company.com"/></div>
             <div className="form-field full"><label>{editing ? "Reset password (optional)" : "Temporary password"}</label><input type="password" value={form.password} onChange={(e)=>setForm({...form,password:e.target.value})} minLength="8" required={!editing} placeholder="At least 8 characters"/></div>
           </div>
-          <div className="permission-title"><div><strong>Section permissions</strong><span>Select a section to show it in the employee sidebar. Unselect it to hide it.</span></div><span className="count-label">{form.permissions.filter((p) => p.actions.includes("read")).length} NAV ITEMS ENABLED</span></div>
+          <div className="permission-title"><div><strong>Section permissions</strong><span>Expand a section and select the exact permissions the employee needs.</span></div><span className="count-label">{form.permissions.filter((p) => p.actions.includes("read")).length} NAV ITEMS ENABLED</span></div>
           <div className="permission-groups">
             {Object.entries(grouped).map(([group, modules])=><div className="permission-group" key={group}>
-              <div className="permission-group-title">{group}</div>
-              {modules.map((m)=><div className="permission-module" key={m.key}>
-                <div className="permission-module-name"><span className="permission-tree-marker" aria-hidden="true">↳</span>{m.label}</div>
-                <label className="permission-check permission-nav-toggle">
-                  <input type="checkbox" checked={selected(m.key)} onChange={(e)=>toggle(m.key,e.target.checked)}/>
-                  <span>Visible in employee navigation</span>
-                </label>
+              <button type="button" className="permission-group-title permission-group-toggle" aria-expanded={!!expandedGroups[group]} onClick={()=>setExpandedGroups(old=>({...old,[group]:!old[group]}))}>
+                <span>{group} <small>({modules.filter(m=>actionsFor(m.key).includes("read")).length}/{modules.length} enabled)</small></span>
+                <ChevronDown size={15} style={{transform:expandedGroups[group]?"rotate(180deg)":"none",transition:"transform .15s"}}/>
+              </button>
+              {expandedGroups[group] && modules.map((m)=><div className="permission-module permission-module-expanded" key={m.key}>
+                <div className="permission-module-name">{m.label}</div>
+                <div className="permission-actions">
+                  {ACTIONS.map(action=><label className="permission-check" key={action}>
+                    <input type="checkbox" checked={actionsFor(m.key).includes(action)} onChange={e=>toggleAction(m.key,action,e.target.checked)}/>
+                    <span>{action==="read"?"Read":action==="create"?"Write":action==="update"?"Update":"Delete"}</span>
+                  </label>)}
+                </div>
               </div>)}
             </div>)}
           </div>

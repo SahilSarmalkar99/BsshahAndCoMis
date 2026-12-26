@@ -14,14 +14,19 @@ function escapeXml(value = "") {
 
 function tallyDate(value) { return value ? String(value).replace(/-/g, "") : ""; }
 
-function buildExportRequest(reportName, { company, fromDate, toDate, format = "XML" } = {}) {
+function buildExportRequest(reportName, { company, fromDate, toDate, format = "XML", requestType = "Data", collectionType = "", fetchFields = [] } = {}) {
   const variables = [
     company ? `<SVCURRENTCOMPANY>${escapeXml(company)}</SVCURRENTCOMPANY>` : "",
-    fromDate ? `<SVFROMDATE>${escapeXml(tallyDate(fromDate))}</SVFROMDATE>` : "",
-    toDate ? `<SVTODATE>${escapeXml(tallyDate(toDate))}</SVTODATE>` : "",
+    fromDate ? `<SVFROMDATE TYPE="Date">${escapeXml(tallyDate(fromDate))}</SVFROMDATE>` : "",
+    toDate ? `<SVTODATE TYPE="Date">${escapeXml(tallyDate(toDate))}</SVTODATE>` : "",
     `<SVEXPORTFORMAT>$$SysName:${escapeXml(format)}</SVEXPORTFORMAT>`
   ].filter(Boolean).join("");
-  return `<ENVELOPE><HEADER><VERSION>1</VERSION><TALLYREQUEST>Export Data</TALLYREQUEST><TYPE>Data</TYPE><ID>${escapeXml(reportName)}</ID></HEADER><BODY><DESC><STATICVARIABLES>${variables}</STATICVARIABLES></DESC></BODY></ENVELOPE>`;
+  const tdl = collectionType
+    ? `<TDL><TDLMESSAGE><COLLECTION NAME="${escapeXml(reportName)}" ISMODIFY="No" ISFIXED="No"><TYPE>${escapeXml(collectionType)}</TYPE>${fetchFields.map(field => `<FETCH>${escapeXml(field)}</FETCH>`).join("")}</COLLECTION></TDLMESSAGE></TDL>`
+    : "";
+  const tallyRequest = collectionType ? "Export" : (requestType === "Collection" ? "Export" : "Export");
+  const type = collectionType ? "Collection" : requestType;
+  return `<ENVELOPE><HEADER><VERSION>1</VERSION><TALLYREQUEST>${tallyRequest}</TALLYREQUEST><TYPE>${escapeXml(type)}</TYPE><ID>${escapeXml(reportName)}</ID></HEADER><BODY><DESC><STATICVARIABLES>${variables}</STATICVARIABLES>${tdl}</DESC></BODY></ENVELOPE>`;
 }
 
 function extractTagCount(xml) {
@@ -30,9 +35,11 @@ function extractTagCount(xml) {
 }
 
 async function requestTally(reportName, options = {}) {
-  const endpoint = process.env.TALLY_HTTP_URL || "http://127.0.0.1:9000";
+  const TallySettings = require("./models/TallySettings");
+  const savedSettings = await TallySettings.findOne({ key: "default" }).select("tallyUrl companyName").lean().catch(() => null);
+  const endpoint = savedSettings?.tallyUrl || process.env.TALLY_HTTP_URL || "http://127.0.0.1:9000";
   const timeoutMs = Number(process.env.TALLY_HTTP_TIMEOUT_MS || 20000);
-  const body = buildExportRequest(reportName, options);
+  const body = buildExportRequest(reportName, { ...options, company: options.company || savedSettings?.companyName });
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -61,4 +68,59 @@ async function requestTally(reportName, options = {}) {
   }
 }
 
-module.exports = { DEFAULT_REPORTS, buildExportRequest, requestTally };
+
+function decodeXml(value = "") {
+  return String(value).replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'");
+}
+function extractNames(xml, tagNames) {
+  const names = [];
+  const add = (value) => {
+    const clean = decodeXml(String(value || "").replace(/<[^>]+>/g, "").trim());
+    if (clean && !names.includes(clean)) names.push(clean);
+  };
+  for (const tag of tagNames) {
+    const re = new RegExp(`<${tag}\\b([^>]*)>([\\s\\S]*?)<\\/${tag}>`, "gi");
+    for (const match of xml.matchAll(re)) {
+      const attr = match[1].match(/\bNAME\s*=\s*["']([^"']+)["']/i);
+      if (attr) add(attr[1]);
+      else add(match[2]);
+    }
+    const selfClosing = new RegExp(`<${tag}\\b([^>]*)\\/>`, "gi");
+    for (const match of xml.matchAll(selfClosing)) {
+      const attr = match[1].match(/\bNAME\s*=\s*["']([^"']+)["']/i);
+      if (attr) add(attr[1]);
+    }
+  }
+  return names;
+}
+async function fetchCatalog(type, company) {
+  if (type === "companies") {
+    const result = await requestTally("MIS Company Catalog", { requestType: "Collection", collectionType: "Company", fetchFields: ["Name"] });
+    const names = extractNames(result.xml, ["COMPANY"]);
+    return { items: names.map(name => ({ name })), endpoint: result.endpoint };
+  }
+  if (type === "ledgers") {
+    const result = await requestTally("MIS Ledger Catalog", { company, requestType: "Collection", collectionType: "Ledger", fetchFields: ["Name"] });
+    const names = extractNames(result.xml, ["LEDGER", "LEDGERNAME"]);
+    return { items: names.map(name => ({ name })), endpoint: result.endpoint };
+  }
+  throw new Error("Unsupported Tally catalog type.");
+}
+
+async function postRawTally(xml) {
+  const TallySettings = require("./models/TallySettings");
+  const savedSettings = await TallySettings.findOne({ key: "default" }).select("tallyUrl companyName").lean().catch(() => null);
+  const endpoint = savedSettings?.tallyUrl || process.env.TALLY_HTTP_URL || "http://127.0.0.1:9000";
+  const company = savedSettings?.companyName;
+  const safeXml = company && !/<SVCURRENTCOMPANY>/i.test(xml)
+    ? xml.replace(/<REQUESTDESC>/i, `<REQUESTDESC><STATICVARIABLES><SVCURRENTCOMPANY>${escapeXml(company)}</SVCURRENTCOMPANY></STATICVARIABLES>`)
+    : xml;
+  const response = await fetch(endpoint, { method:"POST", headers:{"Content-Type":"text/xml; charset=utf-8",Accept:"text/xml"}, body:safeXml, signal:AbortSignal.timeout(Number(process.env.TALLY_HTTP_TIMEOUT_MS||20000)) });
+  const body = await response.text();
+  if (!response.ok) throw new Error(`TallyPrime returned HTTP ${response.status}`);
+  const line = body.match(/<(?:LINEERROR|ERROR)>([\s\S]*?)<\/(?:LINEERROR|ERROR)>/i);
+  if (line) throw new Error(line[1].replace(/<[^>]+>/g,"").trim());
+  return body;
+}
+
+module.exports = { DEFAULT_REPORTS, buildExportRequest, requestTally, fetchCatalog, postRawTally };

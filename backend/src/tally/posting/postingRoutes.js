@@ -1,0 +1,11 @@
+const express=require('express');
+const {authenticate,requireAdmin}=require('../../middleware/auth');
+const c=require('./postingController');
+const router=express.Router();
+router.use(authenticate,requireAdmin);
+router.get('/connection',c.connection);
+router.get('/mappings',c.mappings);
+router.post('/mappings',c.saveMapping);
+router.delete('/mappings/:id',c.deleteMapping);
+router.post('/invoice',c.postInvoice);
+module.exports=router;

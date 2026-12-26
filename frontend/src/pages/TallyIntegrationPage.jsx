@@ -14,6 +14,7 @@ export default function TallyIntegrationPage() {
   const [notice, setNotice] = useState('');
   const [selected, setSelected] = useState(null);
   const [comment, setComment] = useState('');
+  const [syncingNow, setSyncingNow] = useState(false);
 
   const load = useCallback(async () => {
     setError('');
@@ -26,6 +27,13 @@ export default function TallyIntegrationPage() {
     finally { setLoading(false); }
   }, []);
   useEffect(() => { load(); }, [load]);
+
+  const runSyncNow = async () => {
+    setSyncingNow(true); setError(''); setNotice('');
+    try { const response = await api.post('/tally/sync-now'); setNotice(response.data.message || 'Synchronization completed.'); await load(); }
+    catch (e) { setError(e.response?.data?.message || 'Could not run scheduled synchronization.'); }
+    finally { setSyncingNow(false); }
+  };
 
   const review = async (item, decision) => {
     setBusy(item._id); setError(''); setNotice('');
@@ -46,8 +54,8 @@ export default function TallyIntegrationPage() {
   if (loading) return <div className="p-8 text-sm text-slate-500">Loading TallyPrime integration…</div>;
   return <div className="space-y-6">
     <div className="flex flex-wrap items-start justify-between gap-3">
-      <div><div className="flex items-center gap-2 text-sm text-slate-500"><Database size={16}/> Integrations / TallyPrime</div><h1 className="mt-2 text-2xl font-semibold text-slate-900">TallyPrime Automation</h1><p className="mt-1 text-sm text-slate-500">Read-only accounting data synchronization, report review and audit history.</p></div>
-      <button onClick={load} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium hover:bg-slate-50"><RefreshCw size={15}/> Refresh</button>
+      <div><div className="flex items-center gap-2 text-sm text-slate-500"><Database size={16}/> Integrations / TallyPrime</div><h1 className="mt-2 text-2xl font-semibold text-slate-900">TallyPrime Automation</h1><p className="mt-1 text-sm text-slate-500">Scheduled read-only accounting sync, report review and audit history. Automatic interval is configured on the backend with TALLY_AUTO_SYNC_INTERVAL_MINUTES.</p></div>
+      <div className="flex flex-wrap gap-2"><button onClick={runSyncNow} disabled={syncingNow} className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"><RefreshCw size={15} className={syncingNow ? 'animate-spin' : ''}/>{syncingNow ? 'Syncing…' : 'Run sync now'}</button><button onClick={load} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium hover:bg-slate-50"><RefreshCw size={15}/> Refresh</button></div>
     </div>
     {error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
     {notice && <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</div>}

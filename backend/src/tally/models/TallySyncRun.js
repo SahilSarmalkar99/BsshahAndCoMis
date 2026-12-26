@@ -2,7 +2,7 @@ const mongoose = require('mongoose');
 
 const TallySyncRunSchema = new mongoose.Schema({
   companyName: { type: String, required: true, trim: true, maxlength: 160 },
-  reportKey: { type: String, required: true, enum: ['company-list','ledger-list','day-book','balance-sheet','profit-loss','cash-flow','debtors-outstanding','creditors-outstanding'] },
+  reportKey: { type: String, required: true, enum: ['company-list','ledger-list','day-book','balance-sheet','profit-loss','cash-flow','debtors-outstanding','creditors-outstanding','mis-summary','gst-preparation','tds-preparation'] },
   status: { type: String, enum: ['SUCCESS','FAILED'], required: true },
   recordCount: { type: Number, default: 0, min: 0 },
   message: { type: String, default: '', maxlength: 1000 },

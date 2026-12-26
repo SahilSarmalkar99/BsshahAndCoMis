@@ -13,7 +13,16 @@ const MASTER_MODULES = [
   { key: "suppliers", label: "Suppliers", group: "Finance Masters" },
   { key: "charge-types", label: "Charge Types", group: "Finance Masters" },
   { key: "states", label: "States", group: "General Masters" },
-  { key: "currencies", label: "Currencies", group: "General Masters" }
+  { key: "currencies", label: "Currencies", group: "General Masters" },
+  { key: "customer-ledger", label: "Customer & Tally A/c Link", group: "Tally Interface" },
+  { key: "activity-ledger", label: "Sub-Activity & Tally A/c Link", group: "Tally Interface" },
+  { key: "charge-ledger", label: "Charges & Tally A/c Link", group: "Tally Interface" },
+  { key: "expense-ledger", label: "Out of Pocket Expenses & Tally A/c Link", group: "Tally Interface" },
+  { key: "invoice-posting", label: "Invoice Posting to Tally", group: "Tally Interface" },
+  { key: "expense-posting", label: "Expenses Voucher Posting Tally", group: "Tally Interface" },
+  { key: "sync-history", label: "Sync & Approval History", group: "Tally Interface" },
+  { key: "tally-data", label: "Tally Data & Reports API", group: "Tally Interface" },
+  { key: "tally-write", label: "Tally Ledger / Voucher Write API", group: "Tally Interface" }
 ];
 
 const TRANSACTION_MODULES = [

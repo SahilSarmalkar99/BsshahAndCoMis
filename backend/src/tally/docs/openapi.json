@@ -1,0 +1,516 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "tally-api",
+    "version": "0.1.0",
+    "description": "Portable REST/JSON API over a local TallyPrime gateway. Click **Authorize** and paste your api_key, then use **Try it out** on any endpoint."
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "this server"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "The api_key from config.json"
+      }
+    }
+  },
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Liveness + Tally reachability",
+        "security": [],
+        "tags": [
+          "meta"
+        ],
+        "responses": {
+          "200": {
+            "description": "status",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": "ok",
+                  "tally_reachable": true,
+                  "company": "My Company",
+                  "detail": ""
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/company": {
+      "get": {
+        "summary": "Company master info",
+        "tags": [
+          "masters"
+        ],
+        "responses": {
+          "200": {
+            "description": "company list"
+          }
+        }
+      }
+    },
+    "/api/groups": {
+      "get": {
+        "summary": "Account groups",
+        "tags": [
+          "masters"
+        ],
+        "responses": {
+          "200": {
+            "description": "groups"
+          }
+        }
+      }
+    },
+    "/api/ledgers": {
+      "get": {
+        "summary": "Ledgers + closing balances",
+        "tags": [
+          "masters"
+        ],
+        "parameters": [
+          {
+            "name": "group",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "filter by parent group, e.g. 'Sundry Debtors'"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ledger list"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create a ledger (write — needs allow_writes)",
+        "tags": [
+          "write"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "name": "ACME Robotics Pvt Ltd",
+                "group": "Sundry Debtors"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "created"
+          },
+          "403": {
+            "description": "writes disabled"
+          }
+        }
+      }
+    },
+    "/api/ledgers/{name}": {
+      "get": {
+        "summary": "One ledger by name",
+        "tags": [
+          "masters"
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ledger"
+          },
+          "404": {
+            "description": "not found"
+          }
+        }
+      }
+    },
+    "/api/vouchers": {
+      "get": {
+        "summary": "Vouchers in a date window (filterable)",
+        "tags": [
+          "transactions"
+        ],
+        "description": "Tally hides data outside the current financial year unless a window is given; falls back to config defaults if from/to omitted.",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "example": "2020-04-01"
+            },
+            "description": "YYYY-MM-DD"
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "example": "2020-04-30"
+            },
+            "description": "YYYY-MM-DD"
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "example": "Sales"
+            },
+            "description": "voucher type: Sales, Purchase, Receipt, Payment, ..."
+          },
+          {
+            "name": "party",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "substring match on party ledger"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "example": 50
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "example": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "voucher list"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create a voucher (write — needs allow_writes)",
+        "tags": [
+          "write"
+        ],
+        "description": "Provide convenience fields (net/cgst/sgst for Sales/Purchase, amount for Receipt/Payment) OR an explicit balanced `entries` array.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "examples": {
+                "sale": {
+                  "summary": "Sales with GST",
+                  "value": {
+                    "type": "Sales",
+                    "date": "2024-05-15",
+                    "party": "ACME Robotics Pvt Ltd",
+                    "net": 100000,
+                    "cgst": 9000,
+                    "sgst": 9000,
+                    "narration": "Invoice 42"
+                  }
+                },
+                "receipt": {
+                  "summary": "Receipt",
+                  "value": {
+                    "type": "Receipt",
+                    "date": "2024-05-20",
+                    "party": "ACME Robotics Pvt Ltd",
+                    "amount": 50000,
+                    "bank": "HDFC Bank"
+                  }
+                },
+                "explicit": {
+                  "summary": "Explicit double-entry",
+                  "value": {
+                    "type": "Journal",
+                    "date": "2024-05-21",
+                    "narration": "manual",
+                    "entries": [
+                      {
+                        "ledger": "Sales",
+                        "amount": 1000,
+                        "debit": true
+                      },
+                      {
+                        "ledger": "ACME Robotics Pvt Ltd",
+                        "amount": 1000,
+                        "debit": false
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "created"
+          },
+          "403": {
+            "description": "writes disabled"
+          },
+          "502": {
+            "description": "tally rejected (e.g. unbalanced)"
+          }
+        }
+      }
+    },
+    "/api/daybook": {
+      "get": {
+        "summary": "Fully-exploded vouchers (header + ledger + inventory lines)",
+        "tags": [
+          "transactions"
+        ],
+        "description": "Like /api/vouchers but returns each voucher's full double-entry breakdown and stock lines — the granular data for financial agents.",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "example": "2020-04-01"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "example": "2020-04-30"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "example": "Sales"
+            }
+          },
+          {
+            "name": "party",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "example": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "example": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "detailed vouchers"
+          }
+        }
+      }
+    },
+    "/api/stock-items": {
+      "get": {
+        "summary": "Inventory items + closing qty/value",
+        "tags": [
+          "masters"
+        ],
+        "responses": {
+          "200": {
+            "description": "stock items"
+          }
+        }
+      }
+    },
+    "/api/cost-centres": {
+      "get": {
+        "summary": "Cost centre masters",
+        "tags": [
+          "masters"
+        ],
+        "responses": {
+          "200": {
+            "description": "cost centres"
+          }
+        }
+      }
+    },
+    "/api/trial-balance": {
+      "get": {
+        "summary": "Closing totals grouped by account group",
+        "tags": [
+          "reports"
+        ],
+        "responses": {
+          "200": {
+            "description": "trial balance"
+          }
+        }
+      }
+    },
+    "/api/reports/profit-loss": {
+      "get": {
+        "summary": "Profit & Loss (derived from revenue-group ledgers)",
+        "tags": [
+          "reports"
+        ],
+        "responses": {
+          "200": {
+            "description": "P&L with group subtotals + net"
+          }
+        }
+      }
+    },
+    "/api/reports/balance-sheet": {
+      "get": {
+        "summary": "Balance Sheet (derived from non-revenue-group ledgers)",
+        "tags": [
+          "reports"
+        ],
+        "responses": {
+          "200": {
+            "description": "balance sheet with group subtotals + net"
+          }
+        }
+      }
+    },
+    "/api/outstanding": {
+      "get": {
+        "summary": "Bill-wise pending (best-effort)",
+        "tags": [
+          "reports"
+        ],
+        "parameters": [
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "receivable",
+                "payable"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "outstanding bills"
+          }
+        }
+      }
+    },
+    "/api/raw": {
+      "post": {
+        "summary": "Forward a raw Tally XML envelope",
+        "tags": [
+          "advanced"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/xml": {
+              "schema": {
+                "type": "string"
+              },
+              "example": "<ENVELOPE><HEADER><VERSION>1</VERSION><TALLYREQUEST>Export</TALLYREQUEST><TYPE>Collection</TYPE><ID>List of Companies</ID></HEADER><BODY><DESC><STATICVARIABLES><SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT></STATICVARIABLES></DESC></BODY></ENVELOPE>"
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "raw Tally XML response",
+            "content": {
+              "application/xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/groups/ledgers": {
+      "get": {
+        "summary": "All groups with their ledgers",
+        "description": "Returns each Tally group with the ledgers whose Parent matches that group, plus empty groups and unassigned ledgers.",
+        "tags": [
+          "masters"
+        ],
+        "responses": {
+          "200": {
+            "description": "Group-to-ledger mapping"
+          }
+        }
+      }
+    },
+    "/api/groups/{name}/ledgers": {
+      "get": {
+        "summary": "Ledgers belonging to one group",
+        "tags": [
+          "masters"
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Exact Tally group name"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ledgers in the selected group"
+          },
+          "404": {
+            "description": "Group not found"
+          }
+        }
+      }
+    }
+  }
+}

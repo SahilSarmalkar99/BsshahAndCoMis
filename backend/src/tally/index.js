@@ -1,6 +1,9 @@
 const express = require('express');
 const { authenticate, requireAdmin } = require('../middleware/auth');
 const controller = require('./tallyController');
+const tallyApi = require('./tallyApiController');
+const scheduler = require('./tallyScheduler');
+const compliance = require('./complianceController');
 const router = express.Router();
 
 // Local agent has a separate token and can only submit allowlisted read-only exports.
@@ -9,11 +12,62 @@ agentRouter.use(controller.agentAuth);
 agentRouter.post('/sync', express.json({ limit: '2mb' }), controller.ingest);
 router.use('/agent', agentRouter);
 
-// Browser-facing controls are administrator-only.
-router.use(authenticate, requireAdmin);
-router.get('/status', controller.status);
-router.get('/sync-runs', controller.listRuns);
-router.get('/approvals', controller.listApprovals);
-router.get('/sync-runs/:id/payload', controller.getRunPayload);
-router.post('/approvals/:id/review', controller.reviewApproval);
+// Existing Employee Access permissions are the single source of truth.
+router.use(authenticate);
+const requireTallyRead = (moduleKey) => (req, res, next) => {
+  if (req.user?.role === 'ADMIN') return next();
+  const granted = req.user?.permissions?.some(p => p.module === moduleKey && p.actions?.includes('read'));
+  if (!granted) return res.status(403).json({ success:false, message:'Your System Admin has not granted access to this Tally section.' });
+  next();
+};
+router.get('/context', controller.getContext);
+router.get('/mis-catalog', controller.listMisCatalog);
+router.get('/settings', requireAdmin, controller.getSettings);
+router.put('/settings', requireAdmin, controller.saveSettings);
+router.get('/mappings', controller.listMappings);
+router.post('/mappings', controller.saveMapping);
+router.delete('/mappings/:id', controller.deleteMapping);
+router.get('/catalog', (req, res, next) => {
+  if (req.user?.role === 'ADMIN') return controller.catalog(req, res, next);
+  const moduleKey = String(req.query.moduleKey || '');
+  if (!['customer-ledger','activity-ledger','charge-ledger','expense-ledger'].includes(moduleKey)) return res.status(400).json({success:false,message:'A valid Tally mapping moduleKey is required.'});
+  const granted = req.user?.permissions?.some(p => p.module === moduleKey && p.actions?.includes('read'));
+  if (!granted) return res.status(403).json({ success:false, message:`Your System Admin has not granted access to ${moduleKey}.` });
+  return controller.catalog(req, res, next);
+});
+router.get('/status', requireTallyRead('sync-history'), controller.status);
+router.post('/sync-now', requireAdmin, async (req,res) => { try { const result = await scheduler.runScheduledSync(); res.json({ success:true, ...result }); } catch (error) { res.status(502).json({ success:false, message:error.message || 'Scheduled sync failed.' }); } });
+// Compliance automation endpoints: all email dispatch actions are administrator-only.
+router.get('/compliance/config', requireAdmin, compliance.getConfig);
+router.put('/compliance/config', requireAdmin, compliance.saveConfig);
+router.get('/compliance/cash-flow', requireAdmin, compliance.cashFlow);
+router.get('/compliance/gst-validation', requireAdmin, compliance.gstValidation);
+router.post('/compliance/tds-reconciliation', requireAdmin, compliance.tdsReconciliation);
+router.post('/compliance/monthly-mis/send', requireAdmin, compliance.monthlyMisSend);
+router.get('/compliance/debtor-reminders/preview', requireAdmin, compliance.debtorReminderPreview);
+router.post('/compliance/debtor-reminders/send', requireAdmin, compliance.debtorReminderSend);
+router.get('/sync-runs', requireTallyRead('sync-history'), controller.listRuns);
+router.get('/approvals', requireTallyRead('sync-history'), controller.listApprovals);
+router.get('/sync-runs/:id/payload', requireTallyRead('sync-history'), controller.getRunPayload);
+router.post('/approvals/:id/review', requireAdmin, controller.reviewApproval);
+
+const apiRead = (moduleKey) => (req,res,next) => {
+  if (req.user?.role === 'ADMIN' || req.user?.permissions?.some(p=>(p.module===moduleKey || (moduleKey==='tally-data' && ['customer-ledger','activity-ledger','charge-ledger','expense-ledger','invoice-posting','expense-posting','sync-history'].includes(p.module))) && p.actions?.includes('read'))) return next();
+  return res.status(403).json({success:false,message:`Your System Admin has not granted read access to ${moduleKey}.`});
+};
+const apiWrite = (moduleKey) => (req,res,next) => {
+  if (req.user?.role === 'ADMIN' || req.user?.permissions?.some(p=>p.module===moduleKey && (p.actions?.includes('create') || p.actions?.includes('update')))) return next();
+  return res.status(403).json({success:false,message:`Your System Admin has not granted write access to ${moduleKey}.`});
+};
+router.get('/api/openapi.json', requireTallyRead('tally-data'), (req,res)=>res.sendFile(require('path').join(__dirname,'docs','openapi.json')));
+router.get('/api/health', apiRead('tally-data'), tallyApi.health);
+router.post('/api/raw', requireAdmin, express.text({type:['text/xml','application/xml'],limit:'2mb'}), tallyApi.raw);
+router.get('/api/groups/ledgers', apiRead('tally-data'), (req,res,next)=>{req.params.resource='groups-ledgers';tallyApi.get(req,res,next);});
+router.get('/api/:resource', apiRead('tally-data'), tallyApi.get);
+router.get('/api/ledger/:name', apiRead('tally-data'), tallyApi.get);
+router.get('/api/ledgers/:name', apiRead('tally-data'), (req,res,next)=>{req.params.resource='ledger';tallyApi.get(req,res,next);});
+router.get('/api/reports/:resource', apiRead('tally-data'), tallyApi.get);
+router.get('/api/groups/:name/ledgers', apiRead('tally-data'), (req,res,next)=>{req.params.resource='group-ledgers';tallyApi.get(req,res,next);});
+router.post('/api/:resource', apiWrite('tally-write'), tallyApi.create);
+
 module.exports = router;

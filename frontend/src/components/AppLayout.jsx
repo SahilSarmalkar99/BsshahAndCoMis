@@ -1,11 +1,12 @@
+import React from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, Users, LogOut, ChevronDown, ShieldCheck, Menu,
-  Layers3, Database, Search, ArrowRight, ClipboardList, FileText
+  Layers3, Database, Search, ArrowRight, ClipboardList, FileText, Sparkles
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../context/AuthContext";
-import { visibleModules, visibleTransactions, visibleReports } from "../utils/modules";
+import { visibleModules, visibleTransactions, visibleReports, can } from "../utils/modules";
 
 export default function AppLayout() {
   const { user, logout } = useAuth();
@@ -15,12 +16,35 @@ export default function AppLayout() {
   const [mastersOpen, setMastersOpen] = useState(location.pathname.startsWith("/master/"));
   const [transactionsOpen, setTransactionsOpen] = useState(location.pathname.startsWith("/transactions/"));
   const [reportsOpen, setReportsOpen] = useState(location.pathname.startsWith("/reports/"));
+  const [tallyOpen, setTallyOpen] = useState(location.pathname.startsWith("/tally") && !location.pathname.startsWith("/tally/automations"));
+  const [automationOpen, setAutomationOpen] = useState(location.pathname.startsWith("/tally/automations"));
   const [search, setSearch] = useState("");
   const [searchFocused, setSearchFocused] = useState(false);
   const searchWrapRef = useRef(null);
   const modules = visibleModules(user);
   const transactions = visibleTransactions(user);
   const reports = visibleReports(user);
+  const tallyNavItems = [
+    ...(user?.role === "ADMIN" ? [["Tally Setting", "/tally/settings", null]] : []),
+    ["Customer & Tally A/c Link", "/tally/customer-ledger", "customer-ledger"],
+    ["Sub-Activity & Tally A/c Link", "/tally/activity-ledger", "activity-ledger"],
+    ["Charges & Tally A/c Link", "/tally/charge-ledger", "charge-ledger"],
+    ["Out of Pocket Expenses & Tally A/c Link", "/tally/expense-ledger", "expense-ledger"],
+    ["Invoice Posting to Tally", "/tally/invoice-posting", "invoice-posting"],
+    ["Expenses Voucher Posting Tally", "/tally/expense-posting", "expense-posting"],
+    ["Sync & Approval History", "/tally/sync-history", "sync-history"],
+    ["Account Explorer", "/tally/data/accounts", "tally-data"],
+    ["Vouchers", "/tally/data/vouchers", "tally-data"],
+    ["Day Book", "/tally/data/daybook", "tally-data"],
+    ["Stock Items", "/tally/data/inventory", "tally-data"],
+    ["Cost Centres", "/tally/data/costCentres", "tally-data"],
+    ["Trial Balance", "/tally/data/trialBalance", "tally-data"],
+    ["Profit & Loss", "/tally/data/profitLoss", "tally-data"],
+    ["Balance Sheet", "/tally/data/balanceSheet", "tally-data"],
+    ["Outstanding Bills", "/tally/data/outstanding", "tally-data"],
+    ["Financial Reports & Compliance", "/tally/data/financialCompliance", "tally-data"]
+  ].filter(([, , permission]) => !permission || can(user, permission, "read") || (permission === "tally-data" && user?.permissions?.some(p => ["customer-ledger","activity-ledger","charge-ledger","expense-ledger","invoice-posting","expense-posting","sync-history"].includes(p.module) && p.actions?.includes("read"))));
+
 
   const transactionGroups = useMemo(() => {
     const map = new Map();
@@ -50,6 +74,7 @@ export default function AppLayout() {
 
   const destinations = useMemo(() => [
     { label: "Overview", detail: "Workspace dashboard", to: "/", keywords: "home dashboard" },
+    ...(user?.role === "ADMIN" || can(user, "tally-data", "read") ? [{ label: "Automation", detail: "TallyPrime compliance workflows", to: "/tally/automations", keywords: "tally cash flow gst tds reminders monthly mis" }] : []),
     ...(user?.role === "ADMIN" ? [{ label: "Employee access", detail: "Manage employees and permissions", to: "/employees", keywords: "users staff access" }] : []),
     ...modules.map((m) => ({ label: m.label, detail: `${m.group} · Master`, to: `/master/${m.key}`, keywords: `${m.group} master ${m.key}` })),
     ...transactions.map((t) => ({ label: t.label, detail: `${t.group} · Transaction`, to: `/transactions/${t.key}`, keywords: `${t.group} transaction ${t.key}` })),
@@ -88,6 +113,14 @@ export default function AppLayout() {
     if (location.pathname.startsWith("/master/")) setMastersOpen(true);
     if (location.pathname.startsWith("/transactions/")) setTransactionsOpen(true);
     if (location.pathname.startsWith("/reports/")) setReportsOpen(true);
+    const onAutomationRoute = location.pathname.startsWith("/tally/automations");
+    if (onAutomationRoute) {
+      setTallyOpen(false);
+      setAutomationOpen(true);
+    } else if (location.pathname.startsWith("/tally")) {
+      setTallyOpen(true);
+      setAutomationOpen(false);
+    }
     setMobileOpen(false);
     setSearch("");
     setSearchFocused(false);
@@ -143,7 +176,39 @@ export default function AppLayout() {
           <Users size={17}/><span>Employee access</span>
         </NavLink>}
 
+
+
         <div className="side-caption nav-section-label">MODULES</div>
+        {tallyNavItems.length > 0 && <section className={`accordion-section ${tallyOpen ? "is-open" : ""}`}>
+          <button type="button" className={`accordion-heading ${location.pathname.startsWith("/tally") && !location.pathname.startsWith("/tally/automations") ? "section-active" : ""}`}
+            aria-expanded={tallyOpen} onClick={() => setTallyOpen((open) => !open)}>
+            <span className="accordion-heading-main"><Database size={17}/><span>TallyPrime</span></span>
+            <ChevronDown size={17} className="accordion-chevron"/>
+          </button>
+          <div className="accordion-panel" aria-hidden={!tallyOpen}>
+            <div className="accordion-panel-inner">
+              <div className="nav-group">
+                <div className="nav-subheading">INTEGRATION & MAPPINGS</div>
+                {tallyNavItems.map(([label, to], index) => <React.Fragment key={to}>
+                  {to.startsWith("/tally/data/") && (index===0 || !tallyNavItems[index-1][1].startsWith("/tally/data/")) && <div className="nav-subheading">LIVE DATA & REPORTS</div>}
+                  <NavLink to={to} className={({isActive}) => `nav-subitem ${isActive ? "active" : ""}`} onClick={closeMobile}>
+                    <span className="subitem-marker"/><span>{label}</span>
+                  </NavLink>
+                </React.Fragment>)}
+
+              </div>
+            </div>
+          </div>
+        </section>}
+        {(user?.role === "ADMIN" || can(user, "tally-data", "read")) && <section className={`accordion-section ${automationOpen ? "is-open" : ""}`}>
+          <button type="button" className={`accordion-heading ${location.pathname.startsWith("/tally/automations") ? "section-active" : ""}`} aria-expanded={automationOpen} onClick={() => setAutomationOpen(open => !open)}>
+            <span className="accordion-heading-main"><Sparkles size={17}/><span>Automation</span></span><ChevronDown size={17} className="accordion-chevron"/>
+          </button>
+          <div className="accordion-panel" aria-hidden={!automationOpen}><div className="accordion-panel-inner"><div className="nav-group">
+            <div className="nav-subheading">TALLYPRIME AUTOMATIONS</div>
+            {[["Cash-flow mapping","cash-flow"],["Monthly MIS email","monthly"],["GST validation","gst"],["TDS reconciliation","tds"],["Debtor reminders","debtors"],["Automation settings","config"]].map(([label,workflow])=><NavLink key={workflow} to={`/tally/automations?workflow=${workflow}`} className={({isActive}) => `nav-subitem ${isActive && new URLSearchParams(location.search).get("workflow")===workflow ? "active" : ""}`} onClick={closeMobile}><span className="subitem-marker"/><span>{label}</span></NavLink>)}
+          </div></div></div>
+        </section>}
         {modules.length > 0 && <section className={`accordion-section ${mastersOpen ? "is-open" : ""}`}>
           <button type="button" className={`accordion-heading ${location.pathname.startsWith("/master/") ? "section-active" : ""}`}
             aria-expanded={mastersOpen} onClick={() => setMastersOpen((open) => !open)}>

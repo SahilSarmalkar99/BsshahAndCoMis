@@ -7,6 +7,9 @@ import Employees from "./pages/Employees";
 import MasterPage from "./pages/MasterPage";
 import TransactionRoute from "./pages/TransactionRoute";
 import ReportsPage from "./pages/ReportsPage";
+import TallyIntegrationPage from "./pages/TallyIntegrationPage";
+import TallyModulePage from "./pages/TallyModulePage";
+import TallyDataPage from "./pages/TallyDataPage";
 import { useAuth } from "./context/AuthContext";
 
 function HomeRedirect() {
@@ -24,6 +27,10 @@ export default function App() {
         <Route path="master/:moduleKey" element={<MasterPage/>}/>
         <Route path="transactions/:moduleKey" element={<TransactionRoute/>}/>
         <Route path="reports/:reportKey" element={<ReportsPage/>}/>
+        <Route path="tally" element={<TallyIntegrationPage/>}/>
+        <Route path="tally/data/:view" element={<TallyDataPage/>}/>
+        <Route path="tally/automations" element={<TallyDataPage/>}/>
+        <Route path="tally/*" element={<TallyModulePage/>}/>
       </Route>
     </Route>
     <Route path="*" element={<Navigate to="/" replace/>}/>

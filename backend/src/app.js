@@ -8,6 +8,7 @@ const transactionRoutes = require("./transactions");
 const workflowRoutes = require("./transactions/routes/workflowRoutes");
 const reportRoutes = require("./transactions/routes/reportRoutes");
 const documentRoutes = require("./documents/documentRoutes");
+const tallyRoutes = require("./tally");
 
 const app = express();
 
@@ -29,6 +30,7 @@ app.use("/api/workflows", workflowRoutes);
 app.use("/api/reports", reportRoutes);
 app.use("/api/transactions", transactionRoutes);
 app.use("/api/documents", documentRoutes);
+app.use("/api/tally", tallyRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ success: false, message: "API route not found" });

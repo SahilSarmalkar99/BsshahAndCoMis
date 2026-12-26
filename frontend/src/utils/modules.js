@@ -13,7 +13,16 @@ export const MODULES = [
   { key: "suppliers", label: "Supplier", group: "Accounts & Vendors" },
   { key: "charge-types", label: "Charges", group: "Charges & Tax" },
   { key: "states", label: "State", group: "Location & Currency" },
-  { key: "currencies", label: "Currency", group: "Location & Currency" }
+  { key: "currencies", label: "Currency", group: "Location & Currency" },
+  { key: "customer-ledger", label: "Customer & Tally A/c Link", group: "Tally Interface" },
+  { key: "activity-ledger", label: "Sub-Activity & Tally A/c Link", group: "Tally Interface" },
+  { key: "charge-ledger", label: "Charges & Tally A/c Link", group: "Tally Interface" },
+  { key: "expense-ledger", label: "Out of Pocket Expenses & Tally A/c Link", group: "Tally Interface" },
+  { key: "invoice-posting", label: "Invoice Posting to Tally", group: "Tally Interface" },
+  { key: "expense-posting", label: "Expenses Voucher Posting Tally", group: "Tally Interface" },
+  { key: "sync-history", label: "Sync & Approval History", group: "Tally Interface" },
+  { key: "tally-data", label: "Tally Data & Reports API", group: "Tally Interface" },
+  { key: "tally-write", label: "Tally Ledger / Voucher Write API", group: "Tally Interface" }
 ];
 
 export const TRANSACTION_MODULES = [
