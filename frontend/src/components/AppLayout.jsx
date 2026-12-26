@@ -18,6 +18,7 @@ export default function AppLayout() {
   const [reportsOpen, setReportsOpen] = useState(location.pathname.startsWith("/reports/"));
   const [tallyOpen, setTallyOpen] = useState(location.pathname.startsWith("/tally") && !location.pathname.startsWith("/tally/automations"));
   const [automationOpen, setAutomationOpen] = useState(location.pathname.startsWith("/tally/automations"));
+  const [pendingAutomationWorkflow, setPendingAutomationWorkflow] = useState("");
   const [search, setSearch] = useState("");
   const [searchFocused, setSearchFocused] = useState(false);
   const searchWrapRef = useRef(null);
@@ -211,7 +212,7 @@ export default function AppLayout() {
           </button>
           <div className="accordion-panel" aria-hidden={!automationOpen}><div className="accordion-panel-inner"><div className="nav-group">
             <div className="nav-subheading">TALLYPRIME AUTOMATIONS</div>
-            {[ ["Cash-flow mapping","cash-flow"], ["Monthly MIS email","monthly"], ["GST validation","gst"], ["TDS reconciliation","tds"], ["Debtor reminders","debtors"], ["Automation settings","config"] ].map(([label,workflow])=><NavLink key={workflow} to={`/tally/automations?workflow=${workflow}`} className={({isActive}) => `nav-subitem ${isActive && new URLSearchParams(location.search).get("workflow")===workflow ? "active" : ""}`} onClick={closeMobile}><span className="subitem-marker"/><span>{label}</span></NavLink>)}
+            {[ ["Cash-flow mapping","cash-flow"], ["Monthly MIS email","monthly"], ["GSTR-1 preparation","gstr1"], ["GST validation","gst"], ["TDS reconciliation","tds"], ["Debtor reminders","debtors"], ["Automation settings","config"] ].map(([label,workflow])=><NavLink key={workflow} to={`/tally/automations?workflow=${workflow}`} className={({isActive}) => `nav-subitem ${isActive && new URLSearchParams(location.search).get("workflow")===workflow ? "active" : ""}`} onClick={closeMobile}><span className="subitem-marker"/><span>{label}</span></NavLink>)}
           </div></div></div>
         </section>}
         {modules.length > 0 && <section className={`accordion-section ${mastersOpen ? "is-open" : ""}`}>

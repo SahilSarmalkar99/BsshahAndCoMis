@@ -20,7 +20,11 @@ export default function PaginatedTable({ children, defaultPageSize = 10, pageSiz
   const bodyIndex = tableChildren.findIndex(child => React.isValidElement(child) && child.type === "tbody");
   const body = bodyIndex >= 0 ? tableChildren[bodyIndex] : null;
   const allRows = body ? flattenRows(body.props.children) : [];
-  const dataRows = allRows.filter(row => React.isValidElement(row) && row.type === "tr");
+  const dataRows = allRows
+    .filter(row => React.isValidElement(row) && row.type === "tr")
+    // Voucher numbers / database IDs are not guaranteed to be unique in imported Tally data.
+    // Give every rendered row a unique key within this table while retaining its source key.
+    .map((row, index) => React.cloneElement(row, { key: `paginated-row-${index}-${String(row.key ?? "row")}` }));
   const total = dataRows.length;
   useEffect(() => { setPage(1); }, [total, pageSize]);
 

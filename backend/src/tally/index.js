@@ -42,6 +42,7 @@ router.get('/compliance/config', requireAdmin, compliance.getConfig);
 router.put('/compliance/config', requireAdmin, compliance.saveConfig);
 router.get('/compliance/cash-flow', requireAdmin, compliance.cashFlow);
 router.get('/compliance/gst-validation', requireAdmin, compliance.gstValidation);
+router.get('/compliance/gstr1', requireAdmin, compliance.gstr1);
 router.post('/compliance/tds-reconciliation', requireAdmin, compliance.tdsReconciliation);
 router.post('/compliance/monthly-mis/send', requireAdmin, compliance.monthlyMisSend);
 router.get('/compliance/debtor-reminders/preview', requireAdmin, compliance.debtorReminderPreview);

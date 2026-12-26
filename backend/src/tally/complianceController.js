@@ -44,6 +44,94 @@ async function gstValidation(req,res) {
  res.json({success:true,report:'gst-validation',company:settings?.companyName,total:checks.length,passed:checks.filter(x=>!x.issues.length).length,reviewRequired:checks.filter(x=>x.issues.length).length,items:checks,limitations:['This performs field-presence and GSTIN-format checks only. It does not calculate or certify GSTR-1/3B, match GSTR-2B, verify place-of-supply rules or connect to the GST portal. Import portal statement data for a true reconciliation.']});
  }catch(e){res.status(502).json({success:false,message:e.message});}
 }
+
+function tagValue(xml, tag) {
+ const escaped=tag.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+ const re=new RegExp(`<${escaped}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${escaped}>`,'i');
+ const m=String(xml||'').match(re); return m?decode(m[1].replace(/<[^>]+>/g,' ').replace(/\s+/g,' ')):'';
+}
+function xmlBlocks(xml, tag) {
+ const escaped=tag.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+ const source=String(xml||''), re=new RegExp(`<${escaped}\\b[^>]*>|<\\/${escaped}\\s*>`,'gi');
+ const out=[]; let depth=0,start=-1,m;
+ while((m=re.exec(source))){if(/^<\//.test(m[0])){if(depth>0&&!--depth){out.push(source.slice(start,re.lastIndex));start=-1;}}else if(/\/>$/.test(m[0])){}else{if(depth===0)start=m.index;depth++;}}
+ return out;
+}
+function cleanDate(value) {
+ const v=String(value||'').replace(/[^0-9]/g,'');
+ if(v.length!==8)return '';
+ return `${v.slice(0,4)}-${v.slice(4,6)}-${v.slice(6,8)}`;
+}
+function money(value){return Math.round((Number(value)||0)*100)/100;}
+function parseRate(value){const m=String(value||'').replace(/,/g,'').match(/-?\d+(?:\.\d+)?/);return m?Number(m[0]):0;}
+function gstr1FromXml(xml, options={}) {
+ const blocks=xmlBlocks(xml,'VOUCHER'); const invoices=[]; const seen=new Set();
+ const b2clThreshold=Number(options.b2clThreshold??100000);
+ for(const block of blocks) {
+  const type=tagValue(block,'VOUCHERTYPENAME')||tagValue(block,'VOUCHERTYPE');
+  if(!/sales|credit note|debit note|export/i.test(type)) continue;
+  if(/yes|true/i.test(tagValue(block,'ISCANCELLED'))||/yes|true/i.test(tagValue(block,'ISOPTIONAL'))) continue;
+  const date=cleanDate(tagValue(block,'DATE')); const number=tagValue(block,'VOUCHERNUMBER')||tagValue(block,'REFERENCE');
+  const party=tagValue(block,'PARTYLEDGERNAME')||tagValue(block,'BASICBUYERNAME')||tagValue(block,'BASICBASEPARTYNAME');
+  const gstin=(tagValue(block,'PARTYGSTIN')||tagValue(block,'GSTIN')).toUpperCase();
+  const pos=tagValue(block,'PLACEOFSUPPLY')||tagValue(block,'STATENAME');
+  const registration=tagValue(block,'GSTREGISTRATIONTYPE').toLowerCase();
+  const note=/credit note/i.test(type)?'C':/debit note/i.test(type)?'D':'';
+  const ledgerEntries=[...xmlBlocks(block,'ALLLEDGERENTRIES.LIST'),...xmlBlocks(block,'LEDGERENTRIES.LIST')];
+  const inventory=[...xmlBlocks(block,'ALLINVENTORYENTRIES.LIST'),...xmlBlocks(block,'INVENTORYENTRIES.LIST')];
+  let partyAmount=0,igst=0,cgst=0,sgst=0,cess=0,taxableLedger=0; const hsnMap=new Map();
+  for(const entry of ledgerEntries){
+   const ledger=tagValue(entry,'LEDGERNAME'); const name=ledger.toLowerCase(); const amount=Math.abs(num(tagValue(entry,'AMOUNT')));
+   if(ledger.toLowerCase()===party.toLowerCase()) partyAmount=amount;
+   else if(/\bigst\b/.test(name)) igst+=amount;
+   else if(/\bcgst\b/.test(name)) cgst+=amount;
+   else if(/\bsgst\b|\butgst\b/.test(name)) sgst+=amount;
+   else if(/\bcess\b/.test(name)) cess+=amount;
+   else if(ledger&&!/round.?off|discount|tds|tcs|freight|shipping/.test(name)) taxableLedger+=amount;
+  }
+  for(const entry of inventory){
+   const hsn=tagValue(entry,'GSTHSNCode')||tagValue(entry,'HSNCODE')||tagValue(entry,'GSTHSNNAME');
+   const qty=tagValue(entry,'ACTUALQTY')||tagValue(entry,'BILLEDQTY');
+   const rateText=tagValue(entry,'RATE'); const rate=parseRate(tagValue(entry,'GSTRATE')||tagValue(entry,'GSTTAXRATE')||rateText);
+   const amount=Math.abs(num(tagValue(entry,'AMOUNT'))); const item=tagValue(entry,'STOCKITEMNAME')||tagValue(entry,'NAME');
+   const key=`${hsn}|${rate}`; const prior=hsnMap.get(key)||{hsnSac:hsn,description:item,quantity:0,rate,taxableValue:0};
+   prior.taxableValue+=amount; const q=parseRate(qty); if(q)prior.quantity+=q; hsnMap.set(key,prior);
+  }
+  const hsnRows=[...hsnMap.values()].map(x=>({...x,taxableValue:money(x.taxableValue)}));
+  const inventoryTaxable=hsnRows.reduce((sum,row)=>sum+row.taxableValue,0);
+  const taxable=inventoryTaxable>0?inventoryTaxable:taxableLedger;
+  const tax=igst+cgst+sgst+cess;
+  const invoiceValue=partyAmount||taxable+tax;
+  const isExport=/export/i.test(type)||/export|sez/i.test(registration);
+  const isRegistered=/regular|composition|registered/i.test(registration)||gstin.length===15;
+  const interstate=igst>0 || (/inter.?state/i.test(pos)&&!/(intra.?state)/i.test(pos));
+  const section=isExport?'EXP':note?(isRegistered?'CDNR':'CDNUR'):isRegistered?'B2B':(interstate&&invoiceValue>b2clThreshold?'B2CL':'B2CS');
+  const key=[date,number,party,type].join('|'); if(seen.has(key))continue;seen.add(key);
+  const issues=[]; if(!date)issues.push('Missing/invalid voucher date');if(!number)issues.push('Missing invoice number');if(!party)issues.push('Missing recipient name');
+  if(isRegistered&&!/^[0-9A-Z]{15}$/.test(gstin))issues.push('Missing or invalid recipient GSTIN');
+  if(!isExport&&!pos)issues.push('Missing place of supply');if(!(taxable>=0))issues.push('Invalid taxable value');
+  if(inventory.length&&!hsnRows.length)issues.push('Inventory lines found but HSN/SAC was not returned');
+  if(!inventory.length&&!ledgerEntries.length)issues.push('Tally returned no ledger or inventory entry details');
+  if(taxable===0&&invoiceValue>0)issues.push('Taxable value could not be derived from voucher entries');
+  invoices.push({date,invoiceNumber:number,voucherType:type,partyName:party,recipientGstin:gstin,placeOfSupply:pos,registrationType:registration,section,noteType:note||null,invoiceValue:money(invoiceValue),taxableValue:money(taxable),igst:money(igst),cgst:money(cgst),sgst:money(sgst),cess:money(cess),hsnSummary:hsnRows,issues,status:issues.length?'REVIEW':'REVIEWED_FIELDS'});
+ }
+ const totals={invoices:invoices.length,taxableValue:0,invoiceValue:0,igst:0,cgst:0,sgst:0,cess:0};
+ for(const x of invoices)for(const k of ['taxableValue','invoiceValue','igst','cgst','sgst','cess'])totals[k]=money(totals[k]+x[k]);
+ const sections={};for(const x of invoices){sections[x.section]??={count:0,invoiceValue:0,taxableValue:0,igst:0,cgst:0,sgst:0,cess:0};const s=sections[x.section];s.count++;for(const k of ['invoiceValue','taxableValue','igst','cgst','sgst','cess'])s[k]=money(s[k]+x[k]);}
+ const hsnSummaryMap=new Map();for(const invoice of invoices)for(const row of invoice.hsnSummary){const key=`${row.hsnSac}|${row.rate}`;const v=hsnSummaryMap.get(key)||{hsnSac:row.hsnSac,rate:row.rate,quantity:0,taxableValue:0};v.quantity+=row.quantity;v.taxableValue=money(v.taxableValue+row.taxableValue);hsnSummaryMap.set(key,v);}
+ return {invoices,totals,sections,hsnSummary:[...hsnSummaryMap.values()],sourceVoucherCount:blocks.length,b2clThreshold};
+}
+async function gstr1(req,res) {
+ try {
+  if(!req.query.from||!req.query.to) return res.status(400).json({success:false,message:'from and to dates are required (YYYY-MM-DD).'});
+  if(req.query.from>req.query.to) return res.status(400).json({success:false,message:'From date must be on or before To date.'});
+  const settings=await TallySettings.findOne({key:'default'}).lean();
+  const result=await requestTally('GSTR1SalesVoucherExport',{company:settings?.companyName,requestType:'Collection',collectionType:'Voucher',fromDate:req.query.from,toDate:req.query.to,fetchFields:['Date','VoucherTypeName','VoucherNumber','Reference','PartyLedgerName','BasicBuyerName','BasicBasePartyName','PartyGSTIN','GSTIN','PlaceOfSupply','StateName','GSTRegistrationType','Amount','LedgerEntries.*','AllLedgerEntries.*','InventoryEntries.*','AllInventoryEntries.*','GSTHSNCode','HSNCode','GSTTaxRate','Rate','IGSTAmount','CGSTAmount','SGSTAmount','CESSAmount','IsCancelled','IsOptional']});
+  const parsed=gstr1FromXml(result.xml,{b2clThreshold:100000});
+  res.json({success:true,report:'gstr-1-preparation',company:settings?.companyName,period:{from:req.query.from,to:req.query.to},...parsed,reviewRequired:parsed.invoices.filter(x=>x.issues.length).length,readyForReview:parsed.invoices.filter(x=>!x.issues.length).length,status:'PREPARATION_REVIEW',limitations:['Review all invoice classifications and tax totals against the company’s native TallyPrime GST reports for the same period.','The B2CL threshold is configurable in this implementation and must be confirmed for the selected return period and current GSTN rules.','This endpoint does not submit a return to GSTN.']});
+ } catch(e){res.status(502).json({success:false,message:e.message||'Unable to prepare GSTR-1 from TallyPrime.'});}
+}
+
 async function tdsReconciliation(req,res) {
  try { const {items,settings}=await tallyCollection('TDS Compliance Vouchers','Voucher',['Date','VoucherTypeName','VoucherNumber','PartyLedgerName','PartyPAN','TDSSection','TDSNatureOfPayment','TDSAmount'],req.query.from,req.query.to);
  const challans=Array.isArray(req.body?.challans)?req.body.challans:[]; const byKey=new Map(challans.map(c=>[`${String(c.section||'').toUpperCase()}|${String(c.pan||'').toUpperCase()}`,num(c.amount)]));
@@ -73,4 +161,4 @@ async function debtorReminderSend(req,res) {
  res.json({success:failed.length===0,sent:sent.length,failed:failed.length,details:{sent,failed},company:settings?.companyName});
  }catch(e){res.status(502).json({success:false,message:e.message});}
 }
-module.exports={getConfig,saveConfig,cashFlow,gstValidation,tdsReconciliation,monthlyMisSend,debtorReminderPreview,debtorReminderSend};
+module.exports={getConfig,saveConfig,cashFlow,gstValidation,gstr1,tdsReconciliation,monthlyMisSend,debtorReminderPreview,debtorReminderSend,gstr1FromXml};
