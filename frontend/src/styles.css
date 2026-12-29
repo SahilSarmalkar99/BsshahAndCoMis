@@ -4547,3 +4547,13 @@ input[type="date"]:focus,input[type="datetime-local"]:focus,input[type="month"]:
 @keyframes mis-stream-dot{0%,100%{opacity:.55}50%{opacity:1}}
 @media(max-width:520px){.mis-stream-loader{gap:14px;min-height:150px;padding:20px 14px}.mis-stream-loader-orbit{width:62px;height:62px}.mis-stream-loader-core{width:32px;height:32px;border-radius:10px}.mis-stream-loader-track{width:130px}}
 @media(prefers-reduced-motion:reduce){.mis-stream-loader-ring,.mis-stream-loader-core,.mis-stream-loader-dot,.mis-stream-loader-track i{animation:none}.mis-stream-loader-track i{width:100%;transform:none}}
+
+/* Count-up values: animate position/opacity as values stream in from the API. */
+.animated-number{display:inline-block;font-variant-numeric:tabular-nums;letter-spacing:-.015em;transform-origin:center;animation:metric-arrive .32s cubic-bezier(.2,.75,.25,1) both}
+@keyframes metric-arrive{0%{opacity:.55;transform:translateY(5px) scale(.94);filter:blur(.5px)}65%{opacity:1;transform:translateY(-1px) scale(1.035);filter:blur(0)}100%{opacity:1;transform:translateY(0) scale(1)}}
+@media(prefers-reduced-motion:reduce){.animated-number{animation:none}}
+
+/* Progressive report rendering: rows arrive in small batches, with no blocking loader panel. */
+.report-row-arrive{animation:report-row-in .28s ease-out both}
+@keyframes report-row-in{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.report-row-arrive{animation:none}}
