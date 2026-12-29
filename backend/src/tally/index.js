@@ -70,11 +70,30 @@ const apiWrite = (moduleKey) => (req,res,next) => {
 };
 router.get('/api/openapi.json', requireTallyRead('tally-data'), (req,res)=>res.sendFile(require('path').join(__dirname,'docs','openapi.json')));
 router.get('/api/health', apiRead('tally-data'), tallyApi.health);
+// Backward-compatible aliases for the progressive-data URL scheme used by
+// newer frontend builds. Keep these before the generic /api/:resource route.
+// The controller currently returns the same validated JSON payload; this
+// prevents nested stream URLs from falling through as an unknown resource.
+const streamResource = (req, res, next) => {
+  const suffix = String(req.path || '').replace(/^\/api\/stream\/?/, '').replace(/^reports\//, 'reports/');
+  const parts = suffix.split('/').filter(Boolean);
+  if (parts[0] === 'reports' && parts[1]) req.params.resource = parts[1];
+  else if (parts.length === 1) req.params.resource = parts[0];
+  else if (parts.join('/') === 'groups/ledgers') req.params.resource = 'groups-ledgers';
+  else return res.status(404).json({ message: `Unsupported Tally stream resource: ${suffix}` });
+  return tallyApi.get(req, res, next);
+};
+router.get('/api/stream/reports/:resource', apiRead('tally-data'), (req, res, next) => {
+  req.params.resource = req.params.resource;
+  return tallyApi.get(req, res, next);
+});
+router.get('/api/stream/groups/ledgers', apiRead('tally-data'), (req, res, next) => {
+  req.params.resource = 'groups-ledgers';
+  return tallyApi.get(req, res, next);
+});
+router.get('/api/stream/:resource', apiRead('tally-data'), (req, res, next) => tallyApi.get(req, res, next));
 router.post('/api/raw', requireAdmin, express.text({type:['text/xml','application/xml'],limit:'2mb'}), tallyApi.raw);
 router.get('/api/groups/ledgers', apiRead('tally-data'), (req,res,next)=>{req.params.resource='groups-ledgers';tallyApi.get(req,res,next);});
-router.get('/api/stream/reports/:resource', apiRead('tally-data'), (req,res,next)=>{ req.params.resource = `reports/${req.params.resource}`; tallyApi.streamGet(req,res,next); });
-router.get('/api/stream/groups/ledgers', apiRead('tally-data'), (req,res,next)=>{ req.params.resource='groups-ledgers'; tallyApi.streamGet(req,res,next); });
-router.get('/api/stream/:resource', apiRead('tally-data'), tallyApi.streamGet);
 router.get('/api/:resource', apiRead('tally-data'), tallyApi.get);
 router.get('/api/ledger/:name', apiRead('tally-data'), tallyApi.get);
 router.get('/api/ledgers/:name', apiRead('tally-data'), (req,res,next)=>{req.params.resource='ledger';tallyApi.get(req,res,next);});
