@@ -104,7 +104,9 @@ function extractNames(xml, tagNames) {
     for (const match of xml.matchAll(elementRegex)) {
       const attributes = match[1] || "";
       const nameAttribute = attributes.match(/\\bNAME\\s*=\\s*["']([^"']+)["']/i);
-      const nameElement = match[2].match(/<NAME(?:\\s[^>]*)?>([\\s\\S]*?)<\\/NAME>/i);
+      const nameElement = match[2].match(
+  /<NAME(?:\s[^>]*)?>([\s\S]*?)<\/NAME>/i
+);
       if (nameAttribute) add(nameAttribute[1]);
       else if (nameElement) add(nameElement[1]);
       else add(match[2]);
