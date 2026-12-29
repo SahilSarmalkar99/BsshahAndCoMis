@@ -78,30 +78,70 @@ async function requestTally(reportName, options = {}) {
 }
 
 
+
 function decodeXml(value = "") {
-  return String(value).replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'");
+  return String(value)
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'");
 }
+
 function extractNames(xml, tagNames) {
-  const names = [];
-  const add = (value) => {
-    const clean = decodeXml(String(value || "").replace(/<[^>]+>/g, "").trim());
-    if (clean && !names.includes(clean)) names.push(clean);
-  };
+  const names = new Set();
+
   for (const tag of tagNames) {
-    const re = new RegExp(`<${tag}\\b([^>]*)>([\s\S]*?)</${tag}>`, "gi");
-    for (const match of xml.matchAll(re)) {
-      const attr = match[1].match(/\bNAME\s*=\s*["']([^"']+)["']/i);
-      if (attr) add(attr[1]);
-      else add(match[2]);
+    // Match multiline XML elements
+    const regex = new RegExp(
+      `<${tag}\\b([^>]*)>([\\s\\S]*?)</${tag}>`,
+      "gi"
+    );
+
+    for (const match of xml.matchAll(regex)) {
+      const attributes = match[1] || "";
+
+      const nameAttribute = attributes.match(
+        /\bNAME\s*=\s*["']([^"']+)["']/i
+      );
+
+      const nameElement = match[2].match(
+        /<NAME(?:\s[^>]*)?>([\s\S]*?)<\/NAME>/i
+      );
+
+      const value = nameAttribute
+        ? nameAttribute[1]
+        : nameElement?.[1];
+
+      if (value) {
+        const clean = decodeXml(
+          value.replace(/<[^>]*>/g, "").trim()
+        );
+
+        if (clean) names.add(clean);
+      }
     }
-    const selfClosing = new RegExp(`<${tag}\\b([^>]*)\\/>`, "gi");
+
+    // Match self-closing elements
+    const selfClosing = new RegExp(
+      `<${tag}\\b([^>]*)\\/>`,
+      "gi"
+    );
+
     for (const match of xml.matchAll(selfClosing)) {
-      const attr = match[1].match(/\bNAME\s*=\s*["']([^"']+)["']/i);
-      if (attr) add(attr[1]);
+      const attr = match[1].match(
+        /\bNAME\s*=\s*["']([^"']+)["']/i
+      );
+
+      if (attr) {
+        names.add(decodeXml(attr[1].trim()));
+      }
     }
   }
-  return names;
+
+  return [...names];
 }
+
 async function fetchCatalog(type, company) {
   if (type === "companies") {
     const result = await requestTally("MIS Company Catalog", { requestType: "Collection", collectionType: "Company", fetchFields: ["Name"] });
