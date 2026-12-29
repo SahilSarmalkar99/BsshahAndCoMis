@@ -3,6 +3,7 @@ const TallySyncRun = require('./models/TallySyncRun');
 const TallyApproval = require('./models/TallyApproval');
 const TallyLedgerMapping = require('./models/TallyLedgerMapping');
 const TallySettings = require('./models/TallySettings');
+const TallyAgentJob = require('./models/TallyAgentJob');
 const User = require('../models/User');
 const Client = require('../master/models/clientSchema');
 const SubActivity = require('../master/models/subActivitySchema');
@@ -156,6 +157,41 @@ async function ingest(req, res) {
   res.status(201).json({ success: true, id: run._id, message: 'Read-only data synchronized' });
 }
 
+async function agentNextJob(req, res) {
+  const job = await TallyAgentJob.findOneAndUpdate(
+    { status: 'QUEUED', expiresAt: { $gt: new Date() } },
+    { $set: { status: 'CLAIMED', claimedAt: new Date(), connectorId: String(req.headers['x-connector-id'] || 'office-pc').slice(0,120) } },
+    { sort: { createdAt: 1 }, new: true }
+  ).select('_id xml').lean();
+  if (!job) return res.json({ success: true, job: null });
+  return res.json({ success: true, job: { id: String(job._id), tallyXml: job.xml } });
+}
+
+async function agentJobResult(req, res) {
+  const body = req.body || {};
+  const id = req.params.id;
+  const job = await TallyAgentJob.findById(id);
+  if (!job) return res.status(404).json({ success:false, message:'Connector job not found or expired.' });
+  if (job.status !== 'CLAIMED') return res.status(409).json({ success:false, message:'Job is not awaiting a connector result.' });
+  if (body.status === 'succeeded') {
+    if (typeof body.tallyResponse !== 'string' || !body.tallyResponse.trim()) return res.status(400).json({ success:false, message:'Tally XML response is required.' });
+    if (Buffer.byteLength(body.tallyResponse, 'utf8') > 8 * 1024 * 1024) return res.status(413).json({ success:false, message:'Tally response exceeds 8 MB.' });
+    job.status = 'SUCCEEDED';
+    job.responseXml = body.tallyResponse;
+  } else {
+    job.status = 'FAILED';
+    job.error = String(body.error || 'Connector reported a failed Tally request.').slice(0,1000);
+  }
+  job.completedAt = new Date();
+  await job.save();
+  return res.json({ success:true, message:'Connector result received.' });
+}
+
+async function agentHeartbeat(req, res) {
+  res.set('Cache-Control','no-store');
+  return res.json({ success:true, connectorId:String(req.headers['x-connector-id'] || 'office-pc').slice(0,120), receivedAt:new Date().toISOString() });
+}
+
 async function getRunPayload(req, res) {
   const item = await TallySyncRun.findById(req.params.id).select('+payload').lean();
   if (!item) return res.status(404).json({ success: false, message: 'Synchronization record not found' });
@@ -163,4 +199,4 @@ async function getRunPayload(req, res) {
 }
 
 
-module.exports = { agentAuth, catalog, getContext, listMisCatalog, getSettings, saveSettings, listMappings, saveMapping, deleteMapping, status, listRuns, listApprovals, reviewApproval, ingest, getRunPayload };
+module.exports = { agentNextJob, agentJobResult, agentHeartbeat, agentAuth, catalog, getContext, listMisCatalog, getSettings, saveSettings, listMappings, saveMapping, deleteMapping, status, listRuns, listApprovals, reviewApproval, ingest, getRunPayload };

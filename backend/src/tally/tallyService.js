@@ -40,6 +40,15 @@ async function requestTally(reportName, options = {}) {
   const endpoint = savedSettings?.tallyUrl || process.env.TALLY_HTTP_URL || "http://127.0.0.1:9000";
   const timeoutMs = Number(process.env.TALLY_HTTP_TIMEOUT_MS || 20000);
   const body = buildExportRequest(reportName, { ...options, company: options.company || savedSettings?.companyName });
+  if (String(process.env.TALLY_AGENT_MODE || "false").toLowerCase() === "true") {
+    const xml = await requestViaAgent(body);
+    if (!xml || !xml.trim()) throw new Error("TallyPrime connector returned an empty response.");
+    if (/<LINEERROR>|<ERROR>/i.test(xml)) {
+      const lineError = xml.match(/<(?:LINEERROR|ERROR)>([\s\S]*?)<\/(?:LINEERROR|ERROR)>/i)?.[1];
+      if (lineError) throw new Error(lineError.replace(/<[^>]+>/g, "").trim());
+    }
+    return { xml, recordCount: extractTagCount(xml), endpoint: "Windows TallyPrime connector" };
+  }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -79,7 +88,7 @@ function extractNames(xml, tagNames) {
     if (clean && !names.includes(clean)) names.push(clean);
   };
   for (const tag of tagNames) {
-    const re = new RegExp(`<${tag}\\b([^>]*)>([\\s\\S]*?)<\\/${tag}>`, "gi");
+    const re = new RegExp(`<${tag}\\b([^>]*)>([\s\S]*?)</${tag}>`, "gi");
     for (const match of xml.matchAll(re)) {
       const attr = match[1].match(/\bNAME\s*=\s*["']([^"']+)["']/i);
       if (attr) add(attr[1]);
@@ -123,4 +132,32 @@ async function postRawTally(xml) {
   return body;
 }
 
-module.exports = { DEFAULT_REPORTS, buildExportRequest, requestTally, fetchCatalog, postRawTally };
+async function requestViaAgent(xml) {
+  const TallyAgentJob = require("./models/TallyAgentJob");
+  const waitMs = Number(process.env.TALLY_AGENT_JOB_TIMEOUT_MS || 90000);
+  const job = await TallyAgentJob.create({
+    xml,
+    status: "QUEUED",
+    expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000)
+  });
+  const deadline = Date.now() + waitMs;
+  while (Date.now() < deadline) {
+    const current = await TallyAgentJob.findById(job._id).lean();
+    if (!current) throw new Error("Tally connector job disappeared.");
+    if (current.status === "SUCCEEDED") {
+      await TallyAgentJob.deleteOne({ _id: job._id });
+      return current.responseXml;
+    }
+    if (current.status === "FAILED") {
+      await TallyAgentJob.deleteOne({ _id: job._id });
+      throw new Error(current.error || "Tally connector failed.");
+    }
+    await new Promise(resolve => setTimeout(resolve, 700));
+  }
+  await TallyAgentJob.updateOne({ _id: job._id, status: { $in: ["QUEUED","CLAIMED"] } }, {
+    $set: { status: "EXPIRED", error: "Connector response timed out." }
+  });
+  throw new Error(`Tally connector did not respond within ${waitMs}ms. Check that the Windows connector is running and online.`);
+}
+
+module.exports = { requestViaAgent, DEFAULT_REPORTS, buildExportRequest, requestTally, fetchCatalog, postRawTally };

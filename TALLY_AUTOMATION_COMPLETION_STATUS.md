@@ -26,3 +26,8 @@ This update improves the existing implementation without claiming statutory fili
 - Node syntax checks for the changed controller, scheduler and sync model.
 - ZIP integrity check.
 - No live TallyPrime or GST/TDS portal test was performed in this environment.
+
+## GSTR-1 preparation workflow (added for testing)
+- Added administrator-only `GET /api/tally/compliance/gstr1?from=YYYY-MM-DD&to=YYYY-MM-DD`.
+- Added Automation > GSTR-1 preparation, period selection, invoice review, section summaries, issue flags, JSON and CSV exports.
+- The output is explicitly marked PREPARATION_ONLY. It is not a GSTN filing payload and has not been tested against the live company or GST portal. See `GSTR1_TEST_GUIDE.md`.

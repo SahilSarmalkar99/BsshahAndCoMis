@@ -4,12 +4,17 @@ const controller = require('./tallyController');
 const tallyApi = require('./tallyApiController');
 const scheduler = require('./tallyScheduler');
 const compliance = require('./complianceController');
+const multer = require('multer');
+const complianceUpload = multer({storage:multer.memoryStorage(),limits:{fileSize:15*1024*1024}});
 const router = express.Router();
 
 // Local agent has a separate token and can only submit allowlisted read-only exports.
 const agentRouter = express.Router();
 agentRouter.use(controller.agentAuth);
 agentRouter.post('/sync', express.json({ limit: '2mb' }), controller.ingest);
+agentRouter.post('/heartbeat', controller.agentHeartbeat);
+agentRouter.post('/jobs/next', controller.agentNextJob);
+agentRouter.post('/jobs/:id/result', express.json({ limit: '9mb' }), controller.agentJobResult);
 router.use('/agent', agentRouter);
 
 // Existing Employee Access permissions are the single source of truth.
@@ -43,6 +48,9 @@ router.put('/compliance/config', requireAdmin, compliance.saveConfig);
 router.get('/compliance/cash-flow', requireAdmin, compliance.cashFlow);
 router.get('/compliance/gst-validation', requireAdmin, compliance.gstValidation);
 router.get('/compliance/gstr1', requireAdmin, compliance.gstr1);
+router.post('/compliance/gstr2b/reconcile', requireAdmin, complianceUpload.single('file'), compliance.gstr2bReconcile);
+router.post('/compliance/bank-reconcile', requireAdmin, complianceUpload.single('file'), compliance.bankReconcile);
+router.post('/compliance/gstr1/resolve', requireAdmin, (req,res,next)=>{ req.query.resolve='true'; return compliance.gstr1(req,res,next); });
 router.post('/compliance/tds-reconciliation', requireAdmin, compliance.tdsReconciliation);
 router.post('/compliance/monthly-mis/send', requireAdmin, compliance.monthlyMisSend);
 router.get('/compliance/debtor-reminders/preview', requireAdmin, compliance.debtorReminderPreview);
