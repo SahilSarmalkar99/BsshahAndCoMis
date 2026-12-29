@@ -27,11 +27,15 @@ function agentAuth(req, res, next) {
 async function catalog(req, res) {
   const type = String(req.query.type || "");
   const company = typeof req.query.company === "string" ? req.query.company.trim().slice(0, 160) : "";
+  const requestId = crypto.randomUUID();
+  console.info(`[TALLY CATALOG ${requestId}] start type=${type || "missing"} company=${company || "default"}`);
   try {
     const result = await fetchCatalog(type, company);
+    console.info(`[TALLY CATALOG ${requestId}] success type=${type} records=${result.items.length} source=${result.endpoint || "connector"}`);
     res.set("Cache-Control", "no-store");
-    res.json({ success: true, type, items: result.items });
+    res.json({ success: true, type, count: result.items.length, items: result.items });
   } catch (error) {
+    console.error(`[TALLY CATALOG ${requestId}] failed type=${type}: ${error.message}`);
     res.status(502).json({ success: false, message: error.message || "Could not read the TallyPrime catalog." });
   }
 }

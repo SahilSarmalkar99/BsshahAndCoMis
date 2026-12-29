@@ -79,28 +79,47 @@ async function requestTally(reportName, options = {}) {
 
 
 function decodeXml(value = "") {
-  return String(value).replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'");
+  return String(value)
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'");
 }
+
 function extractNames(xml, tagNames) {
-  const names = [];
+  const names = new Set();
   const add = (value) => {
-    const clean = decodeXml(String(value || "").replace(/<[^>]+>/g, "").trim());
-    if (clean && !names.includes(clean)) names.push(clean);
+    const clean = decodeXml(String(value || "").replace(/<[^>]*>/g, "").trim());
+    if (clean) names.add(clean);
   };
+
   for (const tag of tagNames) {
-    const re = new RegExp(`<${tag}\\b([^>]*)>([\s\S]*?)</${tag}>`, "gi");
-    for (const match of xml.matchAll(re)) {
-      const attr = match[1].match(/\bNAME\s*=\s*["']([^"']+)["']/i);
-      if (attr) add(attr[1]);
+    // The double escapes are essential: this is a RegExp built from a string.
+    const elementRegex = new RegExp(
+      `<${tag}\\b([^>]*)>([\\s\\S]*?)<\\/${tag}>`,
+      "gi"
+    );
+
+    for (const match of xml.matchAll(elementRegex)) {
+      const attributes = match[1] || "";
+      const nameAttribute = attributes.match(/\\bNAME\\s*=\\s*["']([^"']+)["']/i);
+      const nameElement = match[2].match(/<NAME(?:\\s[^>]*)?>([\\s\\S]*?)<\\/NAME>/i);
+      if (nameAttribute) add(nameAttribute[1]);
+      else if (nameElement) add(nameElement[1]);
       else add(match[2]);
     }
-    const selfClosing = new RegExp(`<${tag}\\b([^>]*)\\/>`, "gi");
-    for (const match of xml.matchAll(selfClosing)) {
-      const attr = match[1].match(/\bNAME\s*=\s*["']([^"']+)["']/i);
-      if (attr) add(attr[1]);
+
+    const selfClosingRegex = new RegExp(
+      `<${tag}\\b([^>]*)\\\\/>`,
+      "gi"
+    );
+    for (const match of xml.matchAll(selfClosingRegex)) {
+      const nameAttribute = (match[1] || "").match(/\\bNAME\\s*=\\s*["']([^"']+)["']/i);
+      if (nameAttribute) add(nameAttribute[1]);
     }
   }
-  return names;
+  return [...names];
 }
 async function fetchCatalog(type, company) {
   if (type === "companies") {
@@ -140,20 +159,24 @@ async function requestViaAgent(xml) {
     status: "QUEUED",
     expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000)
   });
+  console.info(`[TALLY AGENT JOB ${job._id}] queued; waiting up to ${waitMs}ms`);
   const deadline = Date.now() + waitMs;
   while (Date.now() < deadline) {
     const current = await TallyAgentJob.findById(job._id).lean();
     if (!current) throw new Error("Tally connector job disappeared.");
     if (current.status === "SUCCEEDED") {
+      console.info(`[TALLY AGENT JOB ${job._id}] completed successfully`);
       await TallyAgentJob.deleteOne({ _id: job._id });
       return current.responseXml;
     }
     if (current.status === "FAILED") {
+      console.error(`[TALLY AGENT JOB ${job._id}] failed: ${current.error || "unknown error"}`);
       await TallyAgentJob.deleteOne({ _id: job._id });
       throw new Error(current.error || "Tally connector failed.");
     }
     await new Promise(resolve => setTimeout(resolve, 700));
   }
+  console.error(`[TALLY AGENT JOB ${job._id}] timed out after ${waitMs}ms`);
   await TallyAgentJob.updateOne({ _id: job._id, status: { $in: ["QUEUED","CLAIMED"] } }, {
     $set: { status: "EXPIRED", error: "Connector response timed out." }
   });
