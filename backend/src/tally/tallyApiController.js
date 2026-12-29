@@ -171,4 +171,41 @@ async function create(req,res) {
   return res.status(404).json({message:'Unsupported write resource'});
  } catch(e){return res.status(502).json({message:e.message});}
 }
-module.exports={get,create,health,raw};
+
+// Authenticated NDJSON transport. Tally currently returns a complete XML document;
+// after parsing, records are sent to the browser in real batches (not a timer animation).
+async function streamGet(req, res) {
+  let statusCode = 200;
+  let payload;
+  const capture = {
+    status(code) { statusCode = code; return this; },
+    json(value) { payload = value; return this; },
+    send(value) { payload = value; return this; },
+    type() { return this; }
+  };
+  await get(req, capture);
+  if (statusCode >= 400 || !payload || typeof payload !== 'object') {
+    return res.status(statusCode).json(payload || { success:false, message:'Unable to prepare streamed Tally data.' });
+  }
+  const items = Array.isArray(payload.items) ? payload.items : null;
+  res.status(200);
+  res.set({ 'Content-Type':'application/x-ndjson; charset=utf-8', 'Cache-Control':'no-cache, no-transform', 'X-Accel-Buffering':'no', 'Connection':'keep-alive' });
+  res.flushHeaders?.();
+  const metadata = { ...payload };
+  if (items) metadata.items = undefined;
+  res.write(JSON.stringify({ type:'start', data:metadata, total:items?.length ?? 0 }) + '\n');
+  if (items) {
+    const batchSize = 40;
+    for (let offset = 0; offset < items.length; offset += batchSize) {
+      if (res.destroyed) return;
+      const batch = items.slice(offset, offset + batchSize);
+      const canContinue = res.write(JSON.stringify({ type:'batch', items:batch, received:Math.min(offset + batch.length, items.length), total:items.length }) + '\n');
+      // Respect socket backpressure so large ledgers do not accumulate in memory.
+      if (!canContinue) await new Promise(resolve => res.once('drain', resolve));
+      else await new Promise(resolve => setImmediate(resolve));
+    }
+  }
+  if (!res.destroyed) res.end(JSON.stringify({ type:'complete', received:items?.length ?? 0, total:items?.length ?? 0 }) + '\n');
+}
+
+module.exports={get,streamGet,create,health,raw};

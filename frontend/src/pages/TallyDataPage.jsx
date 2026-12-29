@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Activity, Boxes, Building2, CalendarDays, ChevronRight, Download, RefreshCw, Search, Wallet, Folder, FolderOpen, FileText, ArrowLeft, Home, ShieldCheck, ReceiptText, BarChart3, WalletCards, Mail, FileCheck2, Receipt, BellRing, Settings2, Sparkles } from 'lucide-react';
-import api from '../services/api';
+import api, { streamTally } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { can } from '../utils/modules';
 import PaginatedTable from '../components/PaginatedTable';
@@ -33,9 +33,12 @@ function AccountExplorer({ permitted }) {
  const refresh=async()=>{
   setLoading(true);setError('');
   try{
-   const [g,l]=await Promise.all([api.get('/tally/api/groups'),api.get('/tally/api/ledgers')]);
-   setGroups(Array.isArray(g.data?.items)?g.data.items:[]);setLedgers(Array.isArray(l.data?.items)?l.data.items:[]);
-  }catch(e){setError(e.response?.data?.message||'Could not load account folders from TallyPrime. Check the selected company and Tally connection.');}
+   setGroups([]); setLedgers([]);
+   await Promise.all([
+    streamTally('groups', {}, event => setGroups(current => [...current, ...event.items])),
+    streamTally('ledgers', {}, event => setLedgers(current => [...current, ...event.items]))
+   ]);
+  }catch(e){setError(e.message||e.response?.data?.message||'Could not load account folders from TallyPrime. Check the selected company and Tally connection.');}
   finally{setLoading(false);}
  };
  useEffect(()=>{if(permitted)refresh();},[permitted]);
@@ -83,15 +86,14 @@ function FinancialCompliance({permitted,isAdmin,automationOnly=false}) {
  const location = useLocation();
  const [report,setReport]=useState('mis'),[from,setFrom]=useState(new Date(new Date().getFullYear(),new Date().getMonth(),1).toISOString().slice(0,10)),[to,setTo]=useState(dateNow);
  const [data,setData]=useState(null),[loading,setLoading]=useState(false),[error,setError]=useState(''),[query,setQuery]=useState('');
- const [visibleItemCount,setVisibleItemCount]=useState(0);
- const [tool,setTool]=useState(()=>new URLSearchParams(window.location.search).get('workflow')||'cash-flow'),[config,setConfig]=useState({cashFlowClassifications:{},monthlyRecipients:[],reminderCc:[],reminderMinimumDaysOverdue:1,reminderMinimumAmount:0});
+  const [tool,setTool]=useState(()=>new URLSearchParams(window.location.search).get('workflow')||'cash-flow'),[config,setConfig]=useState({cashFlowClassifications:{},monthlyRecipients:[],reminderCc:[],reminderMinimumDaysOverdue:1,reminderMinimumAmount:0});
  const [mappingText,setMappingText]=useState('{}'),[recipientsText,setRecipientsText]=useState(''),[ccText,setCcText]=useState(''),[minDays,setMinDays]=useState(1),[minAmount,setMinAmount]=useState(0);
  const [gstr2bFile,setGstr2bFile]=useState(null);
  const [bankStatementFile,setBankStatementFile]=useState(null),[bankLedger,setBankLedger]=useState(''),[bankTolerance,setBankTolerance]=useState('1');
  const [challansText,setChallansText]=useState('[]'),[challanRows,setChallanRows]=useState([]),[challanForm,setChallanForm]=useState({pan:'',section:'194C',amount:''}),[ledgerClasses,setLedgerClasses]=useState({}),[toolData,setToolData]=useState(null),[toolLoading,setToolLoading]=useState(false),[gstr1Resolving,setGstr1Resolving]=useState(false),[toolError,setToolError]=useState(''),[notice,setNotice]=useState('');
  const [sending,setSending]=useState(false),[ledgerPage,setLedgerPage]=useState(1),[reportPage,setReportPage]=useState(1);
  useEffect(()=>{const requested=new URLSearchParams(location.search).get('workflow');if(['cash-flow','monthly','gst','gstr1','gstr2b','bank-recon','tds','debtors','config'].includes(requested))setTool(requested);},[location.search]);
- const load=async()=>{setLoading(true);setError('');try{const r=await api.get('/tally/api/financial-reports',{params:{report,from,to}});setData(r.data);}catch(e){setError(e.response?.data?.message||'Unable to generate this report from TallyPrime.');setData(null);}finally{setLoading(false);}};
+ const load=async()=>{setLoading(true);setError('');setData({items:[],total:0});try{await streamTally('financial-reports',{report,from,to},event=>setData(current=>({...current,items:[...(current?.items||[]),...event.items],total:event.total})),event=>setData(event.data||{}));}catch(e){setError(e.message||e.response?.data?.message||'Unable to generate this report from TallyPrime.');setData(null);}finally{setLoading(false);}};
  useEffect(()=>{if(permitted&&!automationOnly){const t=setTimeout(load,250);return()=>clearTimeout(t);}},[permitted,report,from,to,automationOnly]);
  useEffect(()=>{api.get('/tally/compliance/config').then(r=>{const c=r.data?.item||{};const next={cashFlowClassifications:c.cashFlowClassifications||{},monthlyRecipients:c.monthlyRecipients||[],reminderCc:c.reminderCc||[],reminderMinimumDaysOverdue:c.reminderMinimumDaysOverdue||1,reminderMinimumAmount:c.reminderMinimumAmount||0};setConfig(next);setMappingText(JSON.stringify(next.cashFlowClassifications,null,2));setRecipientsText(next.monthlyRecipients.join(', '));setCcText(next.reminderCc.join(', '));setMinDays(next.reminderMinimumDaysOverdue);setMinAmount(next.reminderMinimumAmount);}).catch(()=>{});},[]);
  const resolveGstr1=async()=>{setGstr1Resolving(true);setToolError('');setNotice('');try{const r=await api.post('/tally/compliance/gstr1/resolve',{}, {params:{from,to}});setToolData(r.data);const summary=r.data?.resolution||{};setNotice(`Tally master lookup completed. Ledger masters: ${summary.ledgerMasters||0}; stock masters: ${summary.stockMasters||0}. Review required: ${r.data?.reviewRequired??0}.`);}catch(e){setToolError(e.response?.data?.message||'Unable to resolve GSTR-1 fields from Tally masters.');}finally{setGstr1Resolving(false);}};
@@ -107,18 +109,7 @@ function FinancialCompliance({permitted,isAdmin,automationOnly=false}) {
  const sendReminders=async()=>{if(!window.confirm('Send payment reminder emails to every eligible debtor shown in the preview?'))return;setSending(true);setToolError('');setNotice('');try{const r=await api.post('/tally/compliance/debtor-reminders/send');setToolData(r.data);setNotice(`Reminder run completed: ${r.data.sent||0} sent, ${r.data.failed||0} failed.`);}catch(e){setToolError(e.response?.data?.message||'Reminder emails could not be sent.');}finally{setSending(false);}};
  const items=useMemo(()=>{const list=Array.isArray(data?.items)?data.items:Array.isArray(data?.ledgers)?data.ledgers:[];const q=query.toLowerCase();return list.filter(x=>!q||JSON.stringify(x).toLowerCase().includes(q));},[data,query]);
  const columns=useMemo(()=>items[0]?Object.keys(items[0]).filter(k=>typeof items[0][k]!=='object').slice(0,10):[],[items]);
- useEffect(()=>{
-  setVisibleItemCount(0);
-  if(!items.length) return undefined;
-  let shown=0;
-  const timer=setInterval(()=>{
-   shown=Math.min(items.length,shown+8);
-   setVisibleItemCount(shown);
-   if(shown>=items.length) clearInterval(timer);
-  },45);
-  return ()=>clearInterval(timer);
- },[items]);
- const pageSize=10, reportPages=Math.max(1,Math.ceil(items.length/pageSize)), reportRows=items.slice((reportPage-1)*pageSize,reportPage*pageSize).slice(0,Math.max(0,visibleItemCount-(reportPage-1)*pageSize)), ledgerRows=(toolData?.items||[]).slice((ledgerPage-1)*pageSize,ledgerPage*pageSize), ledgerPages=Math.max(1,Math.ceil((toolData?.items?.length||0)/pageSize));
+ const pageSize=10, reportPages=Math.max(1,Math.ceil(items.length/pageSize)), reportRows=items.slice((reportPage-1)*pageSize,reportPage*pageSize), ledgerRows=(toolData?.items||[]).slice((ledgerPage-1)*pageSize,ledgerPage*pageSize), ledgerPages=Math.max(1,Math.ceil((toolData?.items?.length||0)/pageSize));
  const label=k=>k.replace(/([a-z])([A-Z])/g,'$1 $2').replaceAll('_',' ').replace(/\b\w/g,c=>c.toUpperCase());
  const cell=v=>v===null||v===undefined||v===''?'—':typeof v==='number'?<AnimatedNumber value={v} decimals={Number.isInteger(v)?0:2}/>:String(v);
  const exportCsv=()=>{if(!items.length)return;const keys=columns.length?columns:Object.keys(items[0]);const quote=v=>'"'+String(v??'').replaceAll('"','""')+'"';const csv=[keys.map(quote).join(','),...items.map(r=>keys.map(k=>quote(r[k])).join(','))].join('\n');const url=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8;'}));const a=document.createElement('a');a.href=url;a.download=`${report}-tally-report.csv`;a.click();URL.revokeObjectURL(url);};
@@ -155,7 +146,8 @@ export default function TallyDataPage(){
  const [from,setFrom]=useState(new Date(new Date().getFullYear(),new Date().getMonth(),1).toISOString().slice(0,10));
  const [to,setTo]=useState(dateNow),[type,setType]=useState(''),[party,setParty]=useState(''),[group,setGroup]=useState(''),[query,setQuery]=useState('');
  const permitted=user?.role==='ADMIN'||can(user,'tally-data','read')||user?.permissions?.some(p=>['customer-ledger','activity-ledger','charge-ledger','expense-ledger','invoice-posting','expense-posting','sync-history'].includes(p.module)&&p.actions?.includes('read'));
- const load=async()=>{setLoading(true);setError('');try{const params={};if(['vouchers','daybook'].includes(viewKey)){params.from=from;params.to=to;if(type)params.type=type;if(party)params.party=party;}if(viewKey==='ledgers'&&group)params.group=group;if(viewKey==='outstanding')params.type=type||'receivable';const r=await api.get(`/tally/api/${meta.endpoint}`,{params});setData(r.data);}catch(e){setError(e.response?.data?.message||'Unable to load data from TallyPrime. Check the connection and company settings.');}finally{setLoading(false);}};
+ const load=async()=>{setLoading(true);setError('');try{const params={};if(['vouchers','daybook'].includes(viewKey)){params.from=from;params.to=to;if(type)params.type=type;if(party)params.party=party;}if(viewKey==='ledgers'&&group)params.group=group;if(viewKey==='outstanding')params.type=type||'receivable';setData({items:[],total:0});
+   await streamTally(meta.endpoint, params, event => setData(current => ({...(current||{}),items:[...(current?.items||[]),...event.items],total:event.total})), event => setData(event.data||{}));}catch(e){setError(e.message||e.response?.data?.message||'Unable to load data from TallyPrime. Check the connection and company settings.');}finally{setLoading(false);}};
  useEffect(()=>{if(!permitted||viewKey==='automations')return;const timer=setTimeout(()=>{load();},250);return()=>clearTimeout(timer);},[viewKey,permitted,from,to,type,party,group]);
  const rows=useMemo(()=>{const list=Array.isArray(data)?data:(data?.items||[]);const q=query.toLowerCase();return list.filter(row=>!q||JSON.stringify(row).toLowerCase().includes(q));},[data,query]);
  const summary=useMemo(()=>data?.items?`${data.total??data.items.length} records`:data?.ledger_count?`${data.ledger_count} ledgers`:data?.group_count?`${data.group_count} groups`:null,[data]);
@@ -177,8 +169,8 @@ export default function TallyDataPage(){
 
   </div></section>
   {error&&<div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}
-  <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"><div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3"><div className="flex items-center gap-2 text-sm font-semibold text-slate-800"><Boxes size={16} className="text-indigo-600"/>{meta.title}<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">{summary||rows.length+' visible'}</span></div><span className="text-xs text-slate-400">{loading?'Loading from TallyPrime…':`${rows.length} displayed`}</span></div>
-   {loading?<div className="p-10 text-center text-sm text-slate-500">Fetching data from TallyPrime…</div>:columns.length?<div className="overflow-x-auto"><table className="w-full min-w-[720px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr>{columns.map(c=><th key={c} className="px-4 py-3">{columnLabel(c)}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{rows.map((r,i)=><tr key={i} className="hover:bg-slate-50">{columns.map(c=><td key={c} className="max-w-[260px] truncate px-4 py-3 text-slate-700">{displayCell(r[c])}</td>)}</tr>)}</tbody></table></div>:data?<div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">{Object.entries(data).filter(([k,v])=>typeof v!=='object'&&k!=='success').map(([k,v])=><div key={k} className="rounded-lg bg-slate-50 p-3"><div className="text-xs text-slate-500">{k.replaceAll('_',' ')}</div><div className="mt-1 text-lg font-semibold text-slate-800">{typeof v==='number'?v.toLocaleString('en-IN'):String(v)}</div></div>)}</div>:<div className="p-10 text-center text-sm text-slate-500">No data returned. Check that the company is open in TallyPrime.</div>}
+  <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"><div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3"><div className="flex items-center gap-2 text-sm font-semibold text-slate-800"><Boxes size={16} className="text-indigo-600"/>{meta.title}<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">{summary||rows.length+' visible'}</span></div><span className="text-xs text-slate-400">{loading?`${rows.length} received so far…`:`${rows.length} displayed`}</span></div>
+   {columns.length?<div className="overflow-x-auto"><table className="w-full min-w-[720px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr>{columns.map(c=><th key={c} className="px-4 py-3">{columnLabel(c)}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{rows.map((r,i)=><tr key={i} className="hover:bg-slate-50">{columns.map(c=><td key={c} className="max-w-[260px] truncate px-4 py-3 text-slate-700">{displayCell(r[c])}</td>)}</tr>)}</tbody></table></div>:data?<div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">{Object.entries(data).filter(([k,v])=>typeof v!=='object'&&k!=='success').map(([k,v])=><div key={k} className="rounded-lg bg-slate-50 p-3"><div className="text-xs text-slate-500">{k.replaceAll('_',' ')}</div><div className="mt-1 text-lg font-semibold text-slate-800">{typeof v==='number'?v.toLocaleString('en-IN'):String(v)}</div></div>)}</div>:<div className="p-10 text-center text-sm text-slate-500">No data returned. Check that the company is open in TallyPrime.</div>}
   </section>
   <p className="text-xs text-slate-400">Data is fetched live from the configured TallyPrime HTTP gateway. Report totals are derived from the ledger fields returned by TallyPrime.</p>
  </div>;

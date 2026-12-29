@@ -72,6 +72,9 @@ router.get('/api/openapi.json', requireTallyRead('tally-data'), (req,res)=>res.s
 router.get('/api/health', apiRead('tally-data'), tallyApi.health);
 router.post('/api/raw', requireAdmin, express.text({type:['text/xml','application/xml'],limit:'2mb'}), tallyApi.raw);
 router.get('/api/groups/ledgers', apiRead('tally-data'), (req,res,next)=>{req.params.resource='groups-ledgers';tallyApi.get(req,res,next);});
+router.get('/api/stream/reports/:resource', apiRead('tally-data'), (req,res,next)=>{ req.params.resource = `reports/${req.params.resource}`; tallyApi.streamGet(req,res,next); });
+router.get('/api/stream/groups/ledgers', apiRead('tally-data'), (req,res,next)=>{ req.params.resource='groups-ledgers'; tallyApi.streamGet(req,res,next); });
+router.get('/api/stream/:resource', apiRead('tally-data'), tallyApi.streamGet);
 router.get('/api/:resource', apiRead('tally-data'), tallyApi.get);
 router.get('/api/ledger/:name', apiRead('tally-data'), tallyApi.get);
 router.get('/api/ledgers/:name', apiRead('tally-data'), (req,res,next)=>{req.params.resource='ledger';tallyApi.get(req,res,next);});
