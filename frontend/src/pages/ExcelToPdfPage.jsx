@@ -18,6 +18,7 @@ export default function ExcelToPdfPage(){
  const bulkInputRef=useRef(null);
  const [bulkFiles,setBulkFiles]=useState([]),[bulkBusy,setBulkBusy]=useState(false),[bulkResults,setBulkResults]=useState([]);
  const [workbook,setWorkbook]=useState(null),[fileName,setFileName]=useState(""),[activeSheet,setActiveSheet]=useState(0);
+ const [fileEdits,setFileEdits]=useState({});
  const [orientation,setOrientation]=useState("AUTO"),[paper,setPaper]=useState("A4"),[fontSize,setFontSize]=useState(8),[margin,setMargin]=useState(28);
  const [repeatHeader,setRepeatHeader]=useState(true),[showGrid,setShowGrid]=useState(true),[fitWidth,setFitWidth]=useState(true);
  const [selectedColumns,setSelectedColumns]=useState({}),[selectedRows,setSelectedRows]=useState({});
@@ -45,8 +46,15 @@ export default function ExcelToPdfPage(){
   setSheetColumns(sheetName,checked?[...existing,index].sort((a,b)=>a-b):existing.filter(i=>i!==index));
  };
 
+ const saveCurrentEditor=()=>{
+  if(!workbook||!fileName)return;
+  setFileEdits(prev=>({...prev,[fileName]:{
+   selectedColumns,selectedRows,orientation,paper,fontSize,margin,repeatHeader,showGrid,fitWidth
+  }}));
+ };
  const loadFile=async file=>{
   if(!file)return;
+  saveCurrentEditor();
   setError("");setSuccess("");
   const ext=file.name.split(".").pop().toLowerCase();
   if(!["xlsx","xls","xlsm","xlsb","ods"].includes(ext)){setError("Please upload an Excel workbook (.xlsx, .xls, .xlsm or .ods).");return;}
@@ -62,8 +70,16 @@ export default function ExcelToPdfPage(){
     columnSelection[name]=header.map((_,i)=>i);
     rowSelection[name]=rows.map(()=>true);
    });
-   setSelectedColumns(columnSelection);
-   setSelectedRows(rowSelection);
+   const saved=fileEdits[file.name];
+   setSelectedColumns(saved?.selectedColumns||columnSelection);
+   setSelectedRows(saved?.selectedRows||rowSelection);
+   setOrientation(saved?.orientation||"AUTO");
+   setPaper(saved?.paper||"A4");
+   setFontSize(saved?.fontSize??8);
+   setMargin(saved?.margin??28);
+   setRepeatHeader(saved?.repeatHeader??true);
+   setShowGrid(saved?.showGrid??true);
+   setFitWidth(saved?.fitWidth??true);
   }catch(e){setWorkbook(null);setFileName("");setError(e.message||"Unable to read this workbook.");}
  };
  const generateBulk=async()=>{
@@ -393,12 +409,29 @@ export default function ExcelToPdfPage(){
   <section className="excel-pdf-upload" style={{marginTop:12}}>
    <div className="excel-pdf-file-row">
     <span className="excel-pdf-file-icon"><FileSpreadsheet size={22}/></span>
-    <div style={{flex:1}}><strong>Bulk import & export</strong><small>Select multiple workbooks to create one PDF per file. Your existing worksheet preview and layout controls below remain unchanged.</small></div>
-    <input ref={bulkInputRef} type="file" multiple accept=".xlsx,.xls,.xlsm,.xlsb,.ods" hidden onChange={e=>{setBulkFiles(Array.from(e.target.files||[]));setBulkResults([]);}}/>
+    <div style={{flex:1}}><strong>Bulk import & edit & export</strong><small>Import multiple workbooks, then open any file below to edit its worksheet, columns, rows and PDF layout using the original editor.</small></div>
+    <input ref={bulkInputRef} type="file" multiple accept=".xlsx,.xls,.xlsm,.xlsb,.ods" hidden onChange={e=>{const incoming=Array.from(e.target.files||[]);setBulkFiles(prev=>[...prev.filter(old=>!incoming.some(next=>next.name===old.name&&next.size===old.size)),...incoming]);setBulkResults([]);e.target.value="";}}/>
     <button type="button" className="secondary-button" onClick={()=>bulkInputRef.current?.click()}>Choose multiple files</button>
     <button type="button" className="primary-button" disabled={!bulkFiles.length||bulkBusy} onClick={generateBulk}>{bulkBusy?<span className="loading-spinner"/>:<Download size={16}/>} {bulkBusy?"Processing…":`Export ${bulkFiles.length||0} PDFs`}</button>
    </div>
-   {bulkFiles.length>0&&<div className="mt-3 text-xs text-slate-600">{bulkFiles.length} workbook(s) queued: {bulkFiles.map(f=>f.name).join(", ")}</div>}
+   {bulkFiles.length>0&&<div className="mt-3 space-y-2">
+    <div className="text-xs text-slate-600">{bulkFiles.length} workbook(s) imported. Select **Edit & configure** on any workbook to open its own worksheet tabs, column selection, row selection, preview and PDF settings. You can edit each workbook one by one before converting it.</div>
+    {bulkFiles.map((f,index)=><div key={`${f.name}-${f.size}-${index}`} className={`excel-pdf-file-row ${fileName===f.name?"is-editing":""}`}>
+     <span className="excel-pdf-file-icon"><FileSpreadsheet size={18}/></span>
+     <div style={{flex:1,minWidth:0}}><strong>{f.name}</strong><small>{(f.size/1024).toFixed(1)} KB {fileName===f.name?" · Currently open in editor":""}</small></div>
+     <button type="button" className={fileName===f.name?"primary-button":"secondary-button"} onClick={()=>loadFile(f)}>{fileName===f.name?"Reopen editor":"Edit & configure"}</button>
+     <button type="button" className="icon-button" title={`Remove ${f.name}`} onClick={()=>{
+      const isOpen=fileName===f.name;
+      setBulkFiles(prev=>prev.filter((_,i)=>i!==index));
+      setFileEdits(prev=>{const next={...prev};delete next[f.name];return next;});
+      if(isOpen){
+       setWorkbook(null);setFileName("");setActiveSheet(0);
+       setSelectedColumns({});setSelectedRows({});
+       setError("");setSuccess("The removed workbook editor has been closed.");
+      }
+     }}><Trash2 size={15}/></button>
+    </div>)}
+   </div>}
    {bulkResults.length>0&&<div className="mt-3 space-y-2">{bulkResults.map(r=><div key={r.name} className={`text-xs rounded-lg p-2 ${r.ok?"bg-emerald-50 text-emerald-700":"bg-rose-50 text-rose-700"}`}><b>{r.name}</b> — {r.message}</div>)}</div>}
   </section>
   {error&&<div className="error-message"><AlertCircle size={16}/>{error}</div>}
@@ -441,7 +474,7 @@ export default function ExcelToPdfPage(){
     })}</tbody></table></div>
     {current?.rows.length>12&&<p className="excel-pdf-preview-note">+ {current.rows.length-12} more rows will be included in the PDF.</p>}
    </section>
-   <div className="excel-pdf-actions"><span><FileText size={16}/> Only “{current?.name}” will be exported.</span><button className="primary-button" disabled={busy} onClick={generate}>{busy?<span className="loading-spinner"/>:<Download size={16}/>} {busy?"Generating PDF…":"Convert & Download PDF"}</button></div>
+   <div className="excel-pdf-actions"><span><FileText size={16}/> Only “{current?.name}” from the currently open workbook will be exported.</span><button className="primary-button" disabled={busy} onClick={generate}>{busy?<span className="loading-spinner"/>:<Download size={16}/>} {busy?"Generating PDF…":"Convert & Download PDF"}</button></div>
   </>}
  </div>;
 }
