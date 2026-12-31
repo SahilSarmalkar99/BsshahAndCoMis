@@ -20,6 +20,7 @@ export default function ExcelToPdfPage(){
  const [repeatHeader,setRepeatHeader]=useState(true),[showGrid,setShowGrid]=useState(true),[fitWidth,setFitWidth]=useState(true);
  const [selectedColumns,setSelectedColumns]=useState({}),[selectedRows,setSelectedRows]=useState({});
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[success,setSuccess]=useState("");
+ const [batchFiles,setBatchFiles]=useState([]),[batchResults,setBatchResults]=useState([]);
 
  const sheets=useMemo(()=>workbook?.SheetNames.map(name=>{
   const ws=workbook.Sheets[name];
@@ -64,6 +65,47 @@ export default function ExcelToPdfPage(){
    setSelectedRows(rowSelection);
   }catch(e){setWorkbook(null);setFileName("");setError(e.message||"Unable to read this workbook.");}
  };
+ const addBatchFiles = list => {
+  const valid=[]; const rejected=[];
+  Array.from(list||[]).forEach(file=>{
+   const ext=file.name.split(".").pop().toLowerCase();
+   if(!["xlsx","xls","xlsm","xlsb","ods"].includes(ext)) rejected.push(`${file.name}: unsupported Excel format`);
+   else if(file.size>25*1024*1024) rejected.push(`${file.name}: exceeds 25 MB`);
+   else valid.push(file);
+  });
+  setBatchFiles(prev=>[...prev,...valid.filter(f=>!prev.some(p=>p.name===f.name&&p.size===f.size))]);
+  setBatchResults([]); setError(rejected.join("; "));
+ };
+ const convertBatch = async () => {
+  if(!batchFiles.length||busy)return;
+  setBusy(true);setBatchResults([]);setError("");const results=[];
+  for(const file of batchFiles){
+   try{
+    const wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true,raw:false});
+    if(!wb.SheetNames.length)throw new Error("No worksheets found");
+    const pdf=await PDFDocument.create();const font=await pdf.embedFont(StandardFonts.Helvetica);const bold=await pdf.embedFont(StandardFonts.HelveticaBold);
+    for(const sheetName of wb.SheetNames){
+     const rows=XLSX.utils.sheet_to_json(wb.Sheets[sheetName],{header:1,raw:false,defval:""});
+     const maxCols=Math.max(1,...rows.map(r=>r.length));
+     const pageW=842,pageH=595,marginX=28,usableW=pageW-marginX*2,colW=usableW/maxCols;
+     let page=pdf.addPage([pageW,pageH]),y=pageH-30;
+     page.drawText(String(sheetName).slice(0,100),{x:marginX,y,size:12,font:bold});y-=25;
+     const drawRow=(row,header=false)=>{
+      const values=Array.from({length:maxCols},(_,i)=>fmt(row[i]).replace(/[\r\n\t]+/g," "));
+      const lines=values.map(v=>{let out="",line="";for(const word of v.split(/\s+/)){const next=line?`${line} ${word}`:word;if(font.widthOfTextAtSize(next,6.5)<=Math.max(18,colW-8))line=next;else{out+=(out?"\n":"")+(line||word.slice(0,18));line=word;} }return (out?out+"\n":"")+line;});
+      const height=Math.max(18,...lines.map(v=>v.split("\n").length*8+8));if(y-height<25){page=pdf.addPage([pageW,pageH]);y=pageH-25;}
+      let x=marginX;values.forEach((_,i)=>{page.drawRectangle({x,y:y-height,width:colW,height,borderWidth:.35,borderColor:rgb(.72,.75,.8),color:header?rgb(.9,.93,.97):rgb(1,1,1)});lines[i].split("\n").slice(0,8).forEach((line,j)=>page.drawText(line.slice(0,100),{x:x+3,y:y-11-j*8,size:6.5,font:header?bold:font,maxWidth:Math.max(10,colW-6)}));x+=colW;});y-=height;
+     };
+     rows.forEach((row,index)=>drawRow(row,index===0));
+    }
+    const bytes=await pdf.save(),blob=new Blob([bytes],{type:"application/pdf"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=`${safeName(file.name.replace(/\.[^.]+$/,""))}.pdf`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
+    results.push({name:file.name,ok:true,message:"PDF downloaded"});
+   }catch(e){results.push({name:file.name,ok:false,message:`${e.message||"Conversion failed"}. Fallback: open the workbook in Excel or LibreOffice and choose Export/Save As PDF. Try converting this file individually in the detailed converter below.`});}
+   setBatchResults([...results]);
+  }
+  setBusy(false);
+ };
+
  const generate=async()=>{
   if(!workbook)return;
   setBusy(true);setError("");setSuccess("");
@@ -321,6 +363,12 @@ export default function ExcelToPdfPage(){
 
  return <div className="page-enter excel-pdf-page">
   <div className="page-heading"><div><div className="eyebrow dark"><span/> FINANCE / DOCUMENT TOOLS</div><h1>Excel to PDF Converter</h1><p>Convert the selected worksheet into a clean, paginated PDF while preserving its table columns and layout.</p></div></div>
+  <section className="excel-pdf-upload">
+   <div className="excel-pdf-section-title"><div><FileSpreadsheet size={17}/><strong>Batch conversion pipeline</strong></div><span>Select multiple workbooks once; each PDF downloads separately.</span></div>
+   <input type="file" multiple accept=".xlsx,.xls,.xlsm,.xlsb,.ods" onChange={e=>{addBatchFiles(e.target.files);e.target.value="";}} />
+   {batchFiles.length>0&&<><p className="mt-3 text-sm">{batchFiles.length} workbook(s) queued: {batchFiles.map(f=>f.name).join(", ")}</p><div className="mt-3 flex flex-wrap gap-2"><button className="secondary-button" disabled={busy} onClick={()=>setBatchFiles([])}>Clear queue</button><button className="primary-button" disabled={busy} onClick={convertBatch}>{busy?"Converting queue…":"Convert all & Download PDFs"}</button></div></>}
+   {batchResults.map((r,i)=><p key={i} className={`mt-2 text-sm ${r.ok?"text-emerald-700":"text-amber-700"}`}>{r.ok?"✓":"!"} {r.name}: {r.message}</p>)}
+  </section>
   <section className="excel-pdf-upload">
    {!workbook?<button className="excel-pdf-dropzone" type="button" onClick={()=>inputRef.current?.click()} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();loadFile(e.dataTransfer.files?.[0]);}}>
     <span className="excel-pdf-upload-icon"><FileSpreadsheet size={28}/></span><strong>Upload your Excel workbook</strong><span>Drag and drop the file here, or browse from your device.</span><small>Supports .xlsx, .xls, .xlsm and .ods</small><span className="primary-button"><Upload size={16}/> Choose Excel file</span>
