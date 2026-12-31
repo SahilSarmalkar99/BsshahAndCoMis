@@ -49,7 +49,7 @@ router.post("/word-to-pdf", authenticate, upload.any(), async (req, res) => {
   if (!office) {
     return res.status(503).json({
       success: false,
-      message: "The Word conversion engine is not installed on this server. Deploy the backend using its Dockerfile, which installs the free LibreOffice Writer engine automatically.",
+      message: "Word-to-PDF engine unavailable: LibreOffice is not installed in this running backend. Redeploy the backend with the included Dockerfile and confirm LIBREOFFICE_PATH=/usr/bin/soffice.", code: "WORD_ENGINE_MISSING",
     });
   }
 

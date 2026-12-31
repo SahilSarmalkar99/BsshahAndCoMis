@@ -15,12 +15,13 @@ const A4={portrait:[595.28,841.89],landscape:[841.89,595.28]};
 
 export default function ExcelToPdfPage(){
  const inputRef=useRef(null);
+ const bulkInputRef=useRef(null);
+ const [bulkFiles,setBulkFiles]=useState([]),[bulkBusy,setBulkBusy]=useState(false),[bulkResults,setBulkResults]=useState([]);
  const [workbook,setWorkbook]=useState(null),[fileName,setFileName]=useState(""),[activeSheet,setActiveSheet]=useState(0);
  const [orientation,setOrientation]=useState("AUTO"),[paper,setPaper]=useState("A4"),[fontSize,setFontSize]=useState(8),[margin,setMargin]=useState(28);
  const [repeatHeader,setRepeatHeader]=useState(true),[showGrid,setShowGrid]=useState(true),[fitWidth,setFitWidth]=useState(true);
  const [selectedColumns,setSelectedColumns]=useState({}),[selectedRows,setSelectedRows]=useState({});
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[success,setSuccess]=useState("");
- const [batchFiles,setBatchFiles]=useState([]),[batchResults,setBatchResults]=useState([]);
 
  const sheets=useMemo(()=>workbook?.SheetNames.map(name=>{
   const ws=workbook.Sheets[name];
@@ -65,45 +66,65 @@ export default function ExcelToPdfPage(){
    setSelectedRows(rowSelection);
   }catch(e){setWorkbook(null);setFileName("");setError(e.message||"Unable to read this workbook.");}
  };
- const addBatchFiles = list => {
-  const valid=[]; const rejected=[];
-  Array.from(list||[]).forEach(file=>{
-   const ext=file.name.split(".").pop().toLowerCase();
-   if(!["xlsx","xls","xlsm","xlsb","ods"].includes(ext)) rejected.push(`${file.name}: unsupported Excel format`);
-   else if(file.size>25*1024*1024) rejected.push(`${file.name}: exceeds 25 MB`);
-   else valid.push(file);
-  });
-  setBatchFiles(prev=>[...prev,...valid.filter(f=>!prev.some(p=>p.name===f.name&&p.size===f.size))]);
-  setBatchResults([]); setError(rejected.join("; "));
- };
- const convertBatch = async () => {
-  if(!batchFiles.length||busy)return;
-  setBusy(true);setBatchResults([]);setError("");const results=[];
-  for(const file of batchFiles){
+ const generateBulk=async()=>{
+  if(!bulkFiles.length||bulkBusy)return;
+  setBulkBusy(true);setBulkResults([]);setError("");setSuccess("");
+  const results=[];
+  for(const file of bulkFiles){
    try{
+    const ext=file.name.split(".").pop().toLowerCase();
+    if(!["xlsx","xls","xlsm","xlsb","ods"].includes(ext))throw new Error("Unsupported Excel format");
     const wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true,raw:false});
-    if(!wb.SheetNames.length)throw new Error("No worksheets found");
-    const pdf=await PDFDocument.create();const font=await pdf.embedFont(StandardFonts.Helvetica);const bold=await pdf.embedFont(StandardFonts.HelveticaBold);
+    const pdf=await PDFDocument.create();
+    const font=await pdf.embedFont(StandardFonts.Helvetica);
+    const bold=await pdf.embedFont(StandardFonts.HelveticaBold);
     for(const sheetName of wb.SheetNames){
-     const rows=XLSX.utils.sheet_to_json(wb.Sheets[sheetName],{header:1,raw:false,defval:""});
-     const maxCols=Math.max(1,...rows.map(r=>r.length));
-     const pageW=842,pageH=595,marginX=28,usableW=pageW-marginX*2,colW=usableW/maxCols;
-     let page=pdf.addPage([pageW,pageH]),y=pageH-30;
-     page.drawText(String(sheetName).slice(0,100),{x:marginX,y,size:12,font:bold});y-=25;
-     const drawRow=(row,header=false)=>{
-      const values=Array.from({length:maxCols},(_,i)=>fmt(row[i]).replace(/[\r\n\t]+/g," "));
-      const lines=values.map(v=>{let out="",line="";for(const word of v.split(/\s+/)){const next=line?`${line} ${word}`:word;if(font.widthOfTextAtSize(next,6.5)<=Math.max(18,colW-8))line=next;else{out+=(out?"\n":"")+(line||word.slice(0,18));line=word;} }return (out?out+"\n":"")+line;});
-      const height=Math.max(18,...lines.map(v=>v.split("\n").length*8+8));if(y-height<25){page=pdf.addPage([pageW,pageH]);y=pageH-25;}
-      let x=marginX;values.forEach((_,i)=>{page.drawRectangle({x,y:y-height,width:colW,height,borderWidth:.35,borderColor:rgb(.72,.75,.8),color:header?rgb(.9,.93,.97):rgb(1,1,1)});lines[i].split("\n").slice(0,8).forEach((line,j)=>page.drawText(line.slice(0,100),{x:x+3,y:y-11-j*8,size:6.5,font:header?bold:font,maxWidth:Math.max(10,colW-6)}));x+=colW;});y-=height;
+     const ws=wb.Sheets[sheetName];
+     const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:""}).filter(row=>row.some(v=>String(v??"").trim()!==""));
+     if(!rows.length)continue;
+     const colCount=Math.max(1,...rows.map(row=>row.length));
+     const orient=orientation==="AUTO"?(colCount>6?"landscape":"portrait"):orientation.toLowerCase();
+     const [pw,ph]=paper==="A4"?A4[orient]:(orient==="landscape"?[792,612]:[612,792]);
+     const pageW=orient==="landscape"?Math.max(pw,ph):Math.min(pw,ph),pageH=orient==="landscape"?Math.min(pw,ph):Math.max(pw,ph);
+     const m=Math.max(16,Math.min(56,Number(margin)||28)),fs=Math.max(6,Math.min(12,Number(fontSize)||8));
+     const widths=Array.from({length:colCount},(_,c)=>Math.max(36,Math.min(180,Math.max(...rows.map(r=>fmt(r[c]).length),8)*fs*.52+10)));
+     const scale=fitWidth?Math.min(1,(pageW-2*m)/widths.reduce((a,b)=>a+b,0)):1;
+     const cw=widths.map(w=>w*scale),totalW=cw.reduce((a,b)=>a+b,0),fontSizeOut=Math.max(4,fs*scale);
+     let page,y;
+     const addPage=()=>{
+      page=pdf.addPage([pageW,pageH]);y=pageH-m;
+      page.drawText(sheetName.slice(0,100),{x:m,y:y-12,size:Math.min(14,fontSizeOut+3),font:bold});
+      y-=28;
+      if(repeatHeader&&rows[0])drawRow(rows[0],true);
      };
-     rows.forEach((row,index)=>drawRow(row,index===0));
+     const drawRow=(row,isHeader=false)=>{
+      const h=Math.max(18,fontSizeOut*2+8);
+      if(y-h<m){addPage();}
+      if(showGrid)page.drawRectangle({x:m,y:y-h,width:totalW,height:h,borderColor:rgb(.75,.78,.82),borderWidth:.4,color:isHeader?rgb(.91,.93,.96):rgb(1,1,1)});
+      let x=m;
+      for(let c=0;c<colCount;c++){
+       const value=fmt(row[c]).replace(/[\\r\\n]+/g," ").slice(0,120);
+       if(value)page.drawText(value,{x:x+3,y:y-h/2+2,size:fontSizeOut,font:isHeader?bold:font,color:rgb(.12,.14,.18),maxWidth:Math.max(4,cw[c]-6)});
+       if(showGrid&&c>0)page.drawLine({start:{x,y},end:{x,y:y-h},color:rgb(.78,.8,.83),thickness:.35});
+       x+=cw[c];
+      }
+      y-=h;
+     };
+     addPage();
+     for(let r=repeatHeader?1:0;r<rows.length;r++)drawRow(rows[r],false);
     }
-    const bytes=await pdf.save(),blob=new Blob([bytes],{type:"application/pdf"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=`${safeName(file.name.replace(/\.[^.]+$/,""))}.pdf`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
+    if(!pdf.getPageCount())throw new Error("Workbook has no populated worksheet data");
+    const blob=new Blob([await pdf.save()],{type:"application/pdf"});
+    const url=URL.createObjectURL(blob),a=document.createElement("a");
+    a.href=url;a.download=`${safeName(file.name.replace(/\\.[^.]+$/,""))}.pdf`;
+    document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
     results.push({name:file.name,ok:true,message:"PDF downloaded"});
-   }catch(e){results.push({name:file.name,ok:false,message:`${e.message||"Conversion failed"}. Fallback: open the workbook in Excel or LibreOffice and choose Export/Save As PDF. Try converting this file individually in the detailed converter below.`});}
-   setBatchResults([...results]);
+   }catch(err){results.push({name:file.name,ok:false,message:err.message||"Conversion failed"});}
+   setBulkResults([...results]);
   }
-  setBusy(false);
+  const failed=results.filter(r=>!r.ok).length;
+  setSuccess(`Bulk Excel conversion finished: ${results.length-failed}/${results.length} successful. ${failed?`${failed} failed; other workbooks continued.`:""}`);
+  setBulkBusy(false);
  };
 
  const generate=async()=>{
@@ -364,16 +385,21 @@ export default function ExcelToPdfPage(){
  return <div className="page-enter excel-pdf-page">
   <div className="page-heading"><div><div className="eyebrow dark"><span/> FINANCE / DOCUMENT TOOLS</div><h1>Excel to PDF Converter</h1><p>Convert the selected worksheet into a clean, paginated PDF while preserving its table columns and layout.</p></div></div>
   <section className="excel-pdf-upload">
-   <div className="excel-pdf-section-title"><div><FileSpreadsheet size={17}/><strong>Batch conversion pipeline</strong></div><span>Select multiple workbooks once; each PDF downloads separately.</span></div>
-   <input type="file" multiple accept=".xlsx,.xls,.xlsm,.xlsb,.ods" onChange={e=>{addBatchFiles(e.target.files);e.target.value="";}} />
-   {batchFiles.length>0&&<><p className="mt-3 text-sm">{batchFiles.length} workbook(s) queued: {batchFiles.map(f=>f.name).join(", ")}</p><div className="mt-3 flex flex-wrap gap-2"><button className="secondary-button" disabled={busy} onClick={()=>setBatchFiles([])}>Clear queue</button><button className="primary-button" disabled={busy} onClick={convertBatch}>{busy?"Converting queue…":"Convert all & Download PDFs"}</button></div></>}
-   {batchResults.map((r,i)=><p key={i} className={`mt-2 text-sm ${r.ok?"text-emerald-700":"text-amber-700"}`}>{r.ok?"✓":"!"} {r.name}: {r.message}</p>)}
-  </section>
-  <section className="excel-pdf-upload">
    {!workbook?<button className="excel-pdf-dropzone" type="button" onClick={()=>inputRef.current?.click()} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();loadFile(e.dataTransfer.files?.[0]);}}>
     <span className="excel-pdf-upload-icon"><FileSpreadsheet size={28}/></span><strong>Upload your Excel workbook</strong><span>Drag and drop the file here, or browse from your device.</span><small>Supports .xlsx, .xls, .xlsm and .ods</small><span className="primary-button"><Upload size={16}/> Choose Excel file</span>
    </button>:<div className="excel-pdf-file-row"><span className="excel-pdf-file-icon"><FileSpreadsheet size={24}/></span><div><strong>{fileName}</strong><small>{sheets.length} worksheet(s) · {sheets.reduce((n,s)=>n+s.rows.length,0).toLocaleString("en-IN")} populated rows</small></div><button className="secondary-button" onClick={()=>inputRef.current?.click()}>Replace file</button><button className="icon-button" title="Remove file" onClick={()=>{setWorkbook(null);setFileName("");setSuccess("");}}><Trash2 size={16}/></button></div>}
    <input ref={inputRef} type="file" accept=".xlsx,.xls,.xlsm,.xlsb,.ods" hidden onChange={e=>loadFile(e.target.files?.[0])}/>
+  </section>
+  <section className="excel-pdf-upload" style={{marginTop:12}}>
+   <div className="excel-pdf-file-row">
+    <span className="excel-pdf-file-icon"><FileSpreadsheet size={22}/></span>
+    <div style={{flex:1}}><strong>Bulk import & export</strong><small>Select multiple workbooks to create one PDF per file. Your existing worksheet preview and layout controls below remain unchanged.</small></div>
+    <input ref={bulkInputRef} type="file" multiple accept=".xlsx,.xls,.xlsm,.xlsb,.ods" hidden onChange={e=>{setBulkFiles(Array.from(e.target.files||[]));setBulkResults([]);}}/>
+    <button type="button" className="secondary-button" onClick={()=>bulkInputRef.current?.click()}>Choose multiple files</button>
+    <button type="button" className="primary-button" disabled={!bulkFiles.length||bulkBusy} onClick={generateBulk}>{bulkBusy?<span className="loading-spinner"/>:<Download size={16}/>} {bulkBusy?"Processing…":`Export ${bulkFiles.length||0} PDFs`}</button>
+   </div>
+   {bulkFiles.length>0&&<div className="mt-3 text-xs text-slate-600">{bulkFiles.length} workbook(s) queued: {bulkFiles.map(f=>f.name).join(", ")}</div>}
+   {bulkResults.length>0&&<div className="mt-3 space-y-2">{bulkResults.map(r=><div key={r.name} className={`text-xs rounded-lg p-2 ${r.ok?"bg-emerald-50 text-emerald-700":"bg-rose-50 text-rose-700"}`}><b>{r.name}</b> — {r.message}</div>)}</div>}
   </section>
   {error&&<div className="error-message"><AlertCircle size={16}/>{error}</div>}
   {success&&<div className="excel-pdf-success"><CheckCircle2 size={16}/>{success}</div>}

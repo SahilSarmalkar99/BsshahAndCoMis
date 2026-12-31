@@ -13,6 +13,18 @@ const { authenticate } = require("../middleware/auth");
 const router = express.Router();
 const run = promisify(execFile);
 
+function findLibreOffice() {
+  const candidates = [
+    process.env.LIBREOFFICE_PATH,
+    "/usr/bin/soffice", "/usr/bin/libreoffice",
+    "/usr/local/bin/soffice", "/opt/libreoffice/program/soffice",
+    "C:\\\\Program Files\\\\LibreOffice\\\\program\\\\soffice.exe",
+    "C:\\\\Program Files (x86)\\\\LibreOffice\\\\program\\\\soffice.exe",
+    process.platform === "win32" ? "soffice.exe" : "soffice"
+  ].filter(Boolean);
+  return candidates.find(candidate => !path.isAbsolute(candidate) || require("fs").existsSync(candidate));
+}
+
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: {
@@ -79,12 +91,19 @@ router.post(
 
       await fs.writeFile(inputPath, req.file.buffer);
 
-      const binary =
-        process.env.LIBREOFFICE_PATH || "/usr/bin/soffice";
+      const binary = findLibreOffice();
 
       console.log("========== WORD TO PDF ==========");
       console.log("Input:", inputPath);
-      console.log("LibreOffice:", binary);
+      console.log("LibreOffice:", binary || "NOT FOUND");
+
+      if (!binary) {
+        return res.status(503).json({
+          success: false,
+          code: "WORD_ENGINE_MISSING",
+          message: "The server has no Word-to-PDF engine. Deploy the backend with the included Dockerfile (it installs LibreOffice), or install LibreOffice and set LIBREOFFICE_PATH to its soffice executable."
+        });
+      }
 
       // Use a headless environment without X11 or Wayland.
       const libreOfficeEnv = { ...process.env };
@@ -136,7 +155,7 @@ router.post(
         if (error.code === "ENOENT") {
           return res.status(503).json({
             success: false,
-            message: "LibreOffice executable was not found."
+            message: "LibreOffice was not found on this backend host. Deploy using the backend Dockerfile or set LIBREOFFICE_PATH to the installed soffice executable.", code: "WORD_ENGINE_MISSING"
           });
         }
 
